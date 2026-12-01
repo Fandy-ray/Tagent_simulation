@@ -8,31 +8,13 @@
 	type AssistMode = 'qa' | 'paper';
 
 	type Props = {
+		qaSuggestions: Suggestion[];
 		inputValue?: string;
 		mode?: AssistMode;
 		onSelect?: (content: string) => void;
 	};
 
-	let { inputValue = '', mode = 'qa', onSelect = () => {} }: Props = $props();
-
-	// 开场引导语，不是知识内容：措辞对任何笔记本都成立。
-	const qaSuggestions: Suggestion[] = [
-		{
-			id: 'suggestion-1',
-			title: ['帮我梳理', '当前笔记本的核心概念'],
-			content: '帮我梳理当前笔记本的核心概念。'
-		},
-		{
-			id: 'suggestion-2',
-			title: ['看一个航天建模例子', '用卫星轨道理解仿真'],
-			content: '以卫星绕地球做圆周运动为例，说明如何建立轨道仿真模型，并比较不同轨道高度下的运行速度和绕行周期。'
-		},
-		{
-			id: 'suggestion-3',
-			title: ['出几道题', '检验我掌握得怎么样'],
-			content: '根据笔记内容出几道题考考我。'
-		}
-	];
+	let { qaSuggestions, inputValue = '', mode = 'qa', onSelect = () => {} }: Props = $props();
 
 	const paperSuggestions: Suggestion[] = [
 		{

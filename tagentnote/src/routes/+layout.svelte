@@ -4,8 +4,21 @@
 	import '../app.css';
 	import '$lib/styles/space-theme.css';
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import SpaceAssistant from '$lib/components/space/SpaceAssistant.svelte';
-	import { learningContext, spaceTopics, stageKeys } from '$lib/data/spaceLearning';
+	import { explorationSource, learningContext, spaceTopics, stageKeys } from '$lib/data/spaceLearning';
+	import { selfStudyAssistantSetting, spaceAssistantSetting } from '$lib/data/spacePaperSetting';
+
+	const showAssistant = $derived.by(() => {
+		const route = page.route.id;
+		if (route?.startsWith('/space-exploration')) return $spaceAssistantSetting;
+		if (route === '/qa' || route === '/exam' || route === '/notebook') {
+			return context || explorationSource(page.url, resolve('/space-exploration'))
+				? $spaceAssistantSetting : $selfStudyAssistantSetting;
+		}
+		if (route === '/welcome' || route === '/agent-select') return $selfStudyAssistantSetting;
+		return true;
+	});
 
 	const context = $derived.by(() => {
 		const params = page.url.searchParams;
@@ -62,6 +75,7 @@
 
 {@render children()}
 
+{#if showAssistant}
 <SpaceAssistant
 	stage={context?.stage}
 	topic={context?.topic?.title}
@@ -74,3 +88,4 @@
 		: undefined}
 	autoOpen={page.route.id === '/space-assistant' && page.url.searchParams.get('document') !== 'usgs-1525'}
 />
+{/if}

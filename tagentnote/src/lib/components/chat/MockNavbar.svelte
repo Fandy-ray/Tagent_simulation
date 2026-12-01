@@ -39,6 +39,7 @@
 		onModelChange?: () => void;
 		onCollectionChange?: (collectionId: string) => void;
 		onAssistModeChange?: (mode: AssistMode) => void;
+		showPaperAssistant?: boolean;
 		onToggleTemporaryChat?: () => void;
 		onSaveTemporaryChat?: () => void;
 		onToggleControls?: () => void;
@@ -72,10 +73,11 @@
 		userName = 'Tagent',
 		avatarText = 'T',
 		onOpenSidebar = () => {},
-		onOpenExam = () => {},
+		onOpenExam,
 		onModelChange = () => {},
 		onCollectionChange = () => {},
 		onAssistModeChange = () => {},
+		showPaperAssistant = true,
 		onToggleTemporaryChat = () => {},
 		onSaveTemporaryChat = () => {},
 		onToggleControls = () => {},
@@ -286,7 +288,7 @@
 				</div>
 
 				<div class="ml-auto flex min-w-0 flex-none items-center self-start text-gray-400">
-					<!-- 模式切换一直显示：以前控制面板一打开它就跟着消失，想换到论文助手得先关面板 -->
+					
 					<div
 						class="mt-1 mr-1 inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px]"
 						role="group"
@@ -302,6 +304,7 @@
 						>
 							{$i18n.t('QA Mode')}
 						</button>
+						{#if showPaperAssistant}
 						<button
 							type="button"
 							class={`rounded-full px-2 py-1 transition @md:px-2.5 ${
@@ -314,6 +317,7 @@
 						>
 							{$i18n.t('Paper Assistant')}
 						</button>
+						{/if}
 					</div>
 
 					<div class="relative mr-1" bind:this={collectionTriggerEl}>
@@ -409,6 +413,7 @@
 						onMoveToFolder={onMoveChatToFolder}
 					/>
 
+					{#if onOpenExam}
 					<button
 						type="button"
 						class="hover:bg-gray-850 flex cursor-pointer rounded-xl px-1.5 py-2 transition @md:px-2"
@@ -431,6 +436,7 @@
 							<path d="m9 15 2 2 4-4"></path>
 						</svg>
 					</button>
+					{/if}
 
 					<button
 						type="button"

@@ -3,6 +3,7 @@
 	import OrbitMark from '$lib/components/icons/OrbitMark.svelte';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
+	import { selfStudySubject } from '$lib/data/selfStudySubject';
 
 	import { getAgentModels } from '$lib/apis/agent';
 
@@ -73,18 +74,18 @@
 </script>
 
 <svelte:head>
-	<title>选择智能体 | 航空航天探索实验室</title>
+	<title>选择智能体 | {$selfStudySubject.name || '航空航天探索实验室'}</title>
 </svelte:head>
 
 <div class="space-theme learning-page">
 	<header class="topbar frame">
-		<a class="brand" href={resolve('/space-exploration')}>
+		<a class="brand" href={resolve('/welcome')}>
 			<span class="brand-mark" aria-hidden="true">
 				<OrbitMark />
 			</span>
-			航天探索实验室
+			{$selfStudySubject.name || '航天探索实验室'}
 		</a>
-		<a class="home-link" href={resolve('/space-exploration')}>
+		<a class="home-link" href={resolve('/welcome')}>
 			<svg
 				viewBox="0 0 24 24"
 				fill="none"
@@ -94,18 +95,22 @@
 				stroke-linejoin="round"
 				aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16" /></svg
 			>
-			返回首页
+			返回欢迎页
 		</a>
 	</header>
 
 	<main class="frame">
 		<section class="course" aria-labelledby="course-title">
 			<div class="course-copy">
-				<h1 id="course-title">航空航天探索实验室</h1>
+				<h1 id="course-title">{$selfStudySubject.name || '航空航天探索实验室'}</h1>
 				<p>课程答疑、论文辅助、笔记整理与测评</p>
 			</div>
+			{#if $selfStudySubject.coverUrl}
+				<img class="course-image" src={$selfStudySubject.coverUrl} alt="" />
+			{:else}
 			<img class="course-image deep-space-image" src={resolve('/images/hubble-orbit.jpg')} alt="" />
 			<img class="course-image station-image" src={resolve('/images/flight-deck-hero-light.png')} alt="" />
+			{/if}
 		</section>
 
 		<section class="workspace" aria-labelledby="agent-mode-title">

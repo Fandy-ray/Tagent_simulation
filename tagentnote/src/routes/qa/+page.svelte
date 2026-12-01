@@ -2,7 +2,7 @@
 	import '$lib/styles/space-theme.css';
 	import './workspace.css';
 	import CosmicLayer from '$lib/components/space/CosmicLayer.svelte';
-	import { learningContext, learningContextParams, spaceStages } from '$lib/data/spaceLearning';
+	import { explorationSource, learningContext, learningContextParams, spaceStages } from '$lib/data/spaceLearning';
 	import { saveSpaceRecord } from '$lib/data/spaceRecords';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	type SpeechRecognitionResultLike = { [index: number]: { transcript: string } };
@@ -23,7 +23,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/stores';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { selfStudySubject } from '$lib/data/selfStudySubject';
+	import { selfStudyPaperSetting, spacePaperSetting, selfStudyQaExamSetting, spaceQaExamSetting, spaceAssistantSetting, selfStudyAssistantSetting } from '$lib/data/spacePaperSetting';
 
 	import {
 		generateEssayTopic,
@@ -107,7 +109,13 @@
 	} from '$lib/data/qaFolders';
 
 	let exploration = $derived(learningContext($page.url.searchParams));
+	const sourcePage = $derived(explorationSource($page.url, resolve('/space-exploration')));
+	const paperSetting = $derived(exploration || sourcePage ? spacePaperSetting : selfStudyPaperSetting);
+	const showPaperAssistant = $derived($paperSetting);
+	const qaExamSetting = $derived(exploration || sourcePage ? spaceQaExamSetting : selfStudyQaExamSetting);
+	const assistantSetting = $derived(exploration || sourcePage ? spaceAssistantSetting : selfStudyAssistantSetting);
 	let explorationReturn = $derived.by(() => {
+		if (sourcePage) return sourcePage;
 		if (!exploration) return '';
 		const { stage, topic, lesson } = exploration;
 		return `${resolve('/space-exploration/learn/[stage]', { stage })}?topic=${topic.id}&lesson=${lesson?.id ?? 'review'}`;
@@ -156,7 +164,7 @@
 		setPaperSplit(target);
 	}
 	let assistMode = $state<AssistMode>(
-		$page.url.searchParams.get('mode') === 'paper' ? 'paper' : 'qa'
+		untrack(() => showPaperAssistant && $page.url.searchParams.get('mode') === 'paper' ? 'paper' : 'qa')
 	);
 	let temporaryChat = $state($page.url.searchParams.get('temporary-chat') === 'true');
 	let messageQueue = $state<QueuedPrompt[]>([]);
@@ -491,7 +499,7 @@
 		if (!temporaryChat) {
 			// 仅当 URL 显式带 chat= 时恢复；从智能体入口进入应是全新空对话画面
 			const urlChat = $page.url.searchParams.get('chat');
-			const requestedMode = $page.url.searchParams.has('mode') ? assistMode : null;
+			const requestedMode = !showPaperAssistant ? 'qa' : $page.url.searchParams.has('mode') ? assistMode : null;
 			const restoreId =
 				urlChat &&
 				stored.chats.some(
@@ -912,6 +920,7 @@
 
 	const syncUrl = () => {
 		const params = new SvelteURLSearchParams();
+		if (sourcePage) params.set('returnTo', sourcePage);
 		if (exploration) {
 			for (const [key, value] of learningContextParams(exploration.stage, exploration.topic.id, exploration.lesson?.id)) {
 				params.set(key, value);
@@ -983,6 +992,10 @@
 			toast(`刚才的对话已存进「${from}」的历史里，切回去就能看到`, 4200);
 		}
 	};
+
+	$effect(() => {
+		if (!showPaperAssistant && assistMode === 'paper') untrack(() => setAssistMode('qa'));
+	});
 
 	// 输入框里 `#` 选知识库、`@` 选模型 —— 和顶栏那两个选择器效果一致
 	const selectKnowledgeFromInput = (id: string, name: string) => {
@@ -1390,7 +1403,7 @@
 	const openExam = () => {
 		void goto(
 			resolve(
-				`/exam?model=${encodeURIComponent(servedModelId)}&from=qa&topic=${encodeURIComponent(collectionId)}`
+				`/exam?model=${encodeURIComponent(servedModelId)}&from=qa&topic=${encodeURIComponent(collectionId)}${explorationReturn ? '&returnTo=' + encodeURIComponent(explorationReturn) : ''}`
 			)
 		);
 	};
@@ -1399,6 +1412,7 @@
 		commitActive();
 		const params = new SvelteURLSearchParams();
 		params.set('from', 'qa');
+		if (explorationReturn) params.set('returnTo', explorationReturn);
 		if (selectedModelId) params.set('model', selectedModelId);
 		if (collectionId) {
 			params.set('notebook', collectionId);
@@ -2499,6 +2513,7 @@
 	{#if sidebarOpen}
 		<MockSidebar
 			spaceBrand
+			brandName={exploration || sourcePage ? undefined : $selfStudySubject.name}
 			{activeChatId}
 			{selectedFolderId}
 			chats={sidebarChats}
@@ -2545,7 +2560,7 @@
 			onExportFolder={handleExportFolder}
 			knowledgeOptions={notebooks.map((item) => ({ id: item.id, name: item.name }))}
 			onOpenWorkspaceKnowledge={() => {
-				void goto(resolve('/notebook?from=qa'));
+				void goto(resolve('/notebook?from=qa' + (explorationReturn ? '&returnTo=' + encodeURIComponent(explorationReturn) : '')));
 			}}
 			onClose={() => {
 				sidebarOpen = false;
@@ -2580,13 +2595,14 @@
 				onOpenSidebar={() => {
 					sidebarOpen = true;
 				}}
-				onOpenExam={openExam}
+				onOpenExam={$qaExamSetting ? openExam : undefined}
 				onModelChange={syncUrl}
 				onCollectionChange={(id) => {
 					collectionId = id;
 					syncUrl();
 				}}
 				onAssistModeChange={setAssistMode}
+				{showPaperAssistant}
 				onToggleTemporaryChat={toggleTemporaryChat}
 				onSaveTemporaryChat={saveTemporaryChat}
 				onToggleControls={() => {
@@ -2618,12 +2634,14 @@
 				}}
 			/>
 
-			{#if exploration}
+			{#if explorationReturn}
 				<div class="space-context-bar">
 					<a href={explorationReturn}>← 返回学习</a>
+					{#if exploration}
 					<span>{spaceStages[exploration.stage].label} · {exploration.topic.title}</span>
 					<span class="space-source-notice">当前使用原教学知识库，航天语料待接入。</span>
 					<a href={resolve('/space-exploration/learn/notebook')}>我的笔记本</a>
+					{/if}
 				</div>
 			{/if}
 
@@ -2709,6 +2727,8 @@
 							{/if}
 							<div class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto">
 								<MockPlaceholder
+									subjectName={exploration || sourcePage ? undefined : $selfStudySubject.name}
+									material={exploration || sourcePage ? undefined : $selfStudySubject.material}
 									bind:prompt
 									{generating}
 									mode={assistMode}
@@ -2891,6 +2911,9 @@
 				<SettingsModal
 					open={settingsOpen}
 					initialTab={settingsTab}
+					{paperSetting}
+					{qaExamSetting}
+					{assistantSetting}
 					userRole="admin"
 					showAdminPanel={true}
 					onClose={() => {

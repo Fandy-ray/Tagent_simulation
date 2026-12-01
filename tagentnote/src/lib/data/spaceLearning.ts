@@ -28,6 +28,15 @@ export const spaceStages = {
 export type SpaceStage = keyof typeof spaceStages;
 export const stageKeys = Object.keys(spaceStages) as SpaceStage[];
 
+export function explorationSource(url: URL, root: string): string {
+	const raw = url.searchParams.get('returnTo');
+	if (!raw?.startsWith(root)) return '';
+	const target = new URL(raw, url.origin);
+	if (target.origin !== url.origin ||
+		(target.pathname !== root && !target.pathname.startsWith(root + '/'))) return '';
+	return target.pathname + target.search + target.hash;
+}
+
 export const orbitQuestion = '卫星为什么不会掉下来？';
 export const orbitSource = {
 	title: 'NASA · Gravity & Mechanics',

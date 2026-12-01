@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { getAgentModels, streamAgentChat } from '$lib/apis/agent';
-	import { learningContextParams, spaceStages, type SpaceStage } from '$lib/data/spaceLearning';
+	import { explorationSource, learningContextParams, spaceStages, type SpaceStage } from '$lib/data/spaceLearning';
 	import { saveSpaceRecord } from '$lib/data/spaceRecords';
 	import MarkdownContent from '$lib/components/chat/MarkdownContent.svelte';
 	import SatelliteFace from './SatelliteFace.svelte';
@@ -53,11 +54,18 @@
 	const context = $derived(
 		[stage && spaceStages[stage].label, topic, lesson, resourceTitle].filter(Boolean).join(' · ')
 	);
-	const qaHref = $derived(
-		stage && topicId
-			? `${resolve('/qa')}?${learningContextParams(stage, topicId, lessonId)}`
-			: resolve('/qa')
-	);
+	const qaHref = $derived.by(() => {
+		const params = stage && topicId
+			? learningContextParams(stage, topicId, lessonId)
+			: new URLSearchParams();
+		const root = resolve('/space-exploration');
+		const { pathname, search, hash } = page.url;
+		const source = pathname === root || pathname.startsWith(root + '/')
+			? pathname + search + hash
+			: explorationSource(page.url, root);
+		if (source) params.set('returnTo', source);
+		return resolve('/qa') + (params.size ? '?' + params : '');
+	});
 
 	async function openChat() {
 		dialog.showModal();
