@@ -24,8 +24,9 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/stores';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { selfStudySubject } from '$lib/data/selfStudySubject';
+	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
 	import { selfStudyPaperSetting, spacePaperSetting, selfStudyQaExamSetting, spaceQaExamSetting, spaceAssistantSetting, selfStudyAssistantSetting } from '$lib/data/spacePaperSetting';
+	import { platformEdition, platformEditionInfo } from '$lib/data/platformEdition';
 
 	import {
 		generateEssayTopic,
@@ -110,10 +111,26 @@
 
 	let exploration = $derived(learningContext($page.url.searchParams));
 	const sourcePage = $derived(explorationSource($page.url, resolve('/space-exploration')));
-	const paperSetting = $derived(exploration || sourcePage ? spacePaperSetting : selfStudyPaperSetting);
-	const showPaperAssistant = $derived($paperSetting);
-	const qaExamSetting = $derived(exploration || sourcePage ? spaceQaExamSetting : selfStudyQaExamSetting);
-	const assistantSetting = $derived(exploration || sourcePage ? spaceAssistantSetting : selfStudyAssistantSetting);
+	const paperSetting = $derived(
+		$platformEdition === 'aerospace' ? spacePaperSetting : selfStudyPaperSetting
+	);
+	const showPaperAssistant = $derived(
+		platformEditionInfo[$platformEdition].paperAssistant && $paperSetting
+	);
+	const qaExamSetting = $derived(
+		$platformEdition === 'aerospace' ? spaceQaExamSetting : selfStudyQaExamSetting
+	);
+	const assistantSetting = $derived(
+		$platformEdition === 'aerospace' ? spaceAssistantSetting : selfStudyAssistantSetting
+	);
+	const platformSubjectName = $derived(
+		$platformEdition === 'simulation'
+			? appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label)
+			: $selfStudySubject.name || platformEditionInfo.aerospace.label
+	);
+	const selfStudyMaterial = $derived(
+		$platformEdition === 'simulation' && $selfStudySubject.id !== 'space' ? $selfStudySubject.material : undefined
+	);
 	let explorationReturn = $derived.by(() => {
 		if (sourcePage) return sourcePage;
 		if (!exploration) return '';
@@ -1041,7 +1058,7 @@
 		bumpGeneration();
 		generating = false;
 		commitActive();
-		void goto(explorationReturn || resolve('/agent-select'));
+		void goto(explorationReturn || platformEditionInfo[$platformEdition].agentHome);
 	};
 
 	const openSettings = () => {
@@ -2513,7 +2530,7 @@
 	{#if sidebarOpen}
 		<MockSidebar
 			spaceBrand
-			brandName={exploration || sourcePage ? undefined : $selfStudySubject.name}
+			brandName={exploration || sourcePage ? undefined : platformSubjectName}
 			{activeChatId}
 			{selectedFolderId}
 			chats={sidebarChats}
@@ -2727,8 +2744,8 @@
 							{/if}
 							<div class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto">
 								<MockPlaceholder
-									subjectName={exploration || sourcePage ? undefined : $selfStudySubject.name}
-									material={exploration || sourcePage ? undefined : $selfStudySubject.material}
+									subjectName={exploration || sourcePage ? undefined : platformSubjectName}
+									material={exploration || sourcePage ? undefined : selfStudyMaterial}
 									bind:prompt
 									{generating}
 									mode={assistMode}
@@ -2916,6 +2933,7 @@
 					{assistantSetting}
 					userRole="admin"
 					showAdminPanel={true}
+					showPaperAssistantControl={$platformEdition === 'simulation'}
 					onClose={() => {
 						settingsOpen = false;
 					}}

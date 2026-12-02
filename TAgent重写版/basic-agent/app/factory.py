@@ -6,8 +6,9 @@ from flask import Flask, request
 
 from app.api import register_blueprints
 from app.api.error_handler import register_error_handlers
-from app.config import AgentConfig
+from app.config import AgentConfig, default_data_dir
 from app.container import build_registry, build_services
+from app.repository.platform_edition import PlatformEditionRepository
 
 
 def create_app(config: dict | None = None, *, registry=None, services=None) -> Flask:
@@ -25,6 +26,10 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
 
     app.extensions["settings"] = settings
     app.extensions["model_provider_registry"] = registry or build_registry(settings)
+    edition_path = app.config.get(
+        "PLATFORM_EDITION_PATH", default_data_dir() / "platform-edition.json"
+    )
+    app.extensions["platform_edition_repository"] = PlatformEditionRepository(edition_path)
     # TESTING 时跳过预热：加载嵌入模型并建 FAISS 索引要几十秒。
     # 也不建学习记录库：单测不该往真实的数据目录里写东西（要测它就自己注入一个）。
     testing = app.config.get("TESTING", False)
@@ -41,9 +46,9 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
         if origin in {"http://127.0.0.1:5173", "http://localhost:5173"}:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Headers"] = (
-                "Content-Type, X-Tagent-Client-Id, X-Tagent-Client-Name, X-Tagent-No-Record"
+                "Content-Type, X-Agent-Admin-Token, X-Tagent-Client-Id, X-Tagent-Client-Name, X-Tagent-No-Record"
             )
-            response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, OPTIONS"
         return response
 
     return app

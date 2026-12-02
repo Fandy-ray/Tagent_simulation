@@ -149,6 +149,7 @@
 		{ label: '分析', href: '/admin/analytics/dashboard', match: '/admin/analytics' },
 		{ label: '评估', href: '/admin/evaluations/leaderboard', match: '/admin/evaluations' },
 		{ label: '函数', href: '/admin/functions', match: '/admin/functions' },
+		{ label: '平台版本', href: '/admin/platform', match: '/admin/platform' },
 		{ label: '学科智能体', href: '/admin/subjects', match: '/admin/subjects' },
 		{ label: '设置', href: '/admin/settings/general', match: '/admin/settings' }
 	];
@@ -178,7 +179,7 @@
 			statusEmoji={userSettings.statusEmoji}
 			statusMessage={userSettings.statusMessage}
 			activeNav="chats"
-			onHome={() => goto(resolve('/agent-select'))}
+			onHome={() => goto(resolve('/'))}
 			onNewChat={() => goQa()}
 			onSelectChat={(chatId) => {
 				activeChatId = chatId;

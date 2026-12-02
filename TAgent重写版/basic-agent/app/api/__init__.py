@@ -13,16 +13,20 @@ from app.api.knowledge_admin import blueprint as knowledge_admin_blueprint
 from app.api.learning_admin import blueprint as learning_admin_blueprint
 from app.api.openai_compat import blueprint as openai_blueprint
 from app.api.openai_passthrough import blueprint as openai_passthrough_blueprint
+from app.api.platform import admin_blueprint as platform_admin_blueprint
+from app.api.platform import public_blueprint as platform_blueprint
 
 
 def register_blueprints(app) -> None:
     for blueprint in (
         health_blueprint,
+        platform_blueprint,
         openai_blueprint,
         openai_passthrough_blueprint,
         agent_blueprint,
         exam_blueprint,
         admin_blueprint,
+        platform_admin_blueprint,
         internal_blueprint,
         knowledge_blueprint,
         knowledge_admin_blueprint,

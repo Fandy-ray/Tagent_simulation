@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 
 	import { resolve } from '$app/paths';
+	import { platformEdition, platformEditionInfo } from '$lib/data/platformEdition';
 	import {
 		adminToken,
 		clearAdminToken,
@@ -353,7 +354,7 @@
 					答疑、出题、批改用的大模型在这里登记。登记一次，答疑、测评、笔记本都能用。
 				</p>
 			</div>
-			<a href={resolve('/agent-select')} class="text-sm text-gray-400 transition hover:text-white"
+			<a href={platformEditionInfo[$platformEdition].agentHome} class="text-sm text-gray-400 transition hover:text-white"
 				>返回</a
 			>
 		</header>

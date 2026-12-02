@@ -2,9 +2,15 @@ import { readable } from 'svelte/store';
 import { getSubjectImport } from './subjectImports';
 
 export const activeSubjectKey = 'tagent.selfStudy.activeSubject';
-type Branding = { name: string; coverUrl: string; material?: string };
+type Branding = { id: string; name: string; coverUrl: string; material?: string };
 
-export const selfStudySubject = readable<Branding>({ name: '', coverUrl: '' }, (set) => {
+/** 默认仍是航天学科时，建模版本使用自己的课程名；老师应用其他学科后沿用该学科。 */
+export function appliedSelfStudyName(subject: Branding, fallback: string) {
+	if (!subject.id || subject.id === 'space') return fallback;
+	return subject.name || fallback;
+}
+
+export const selfStudySubject = readable<Branding>({ id: '', name: '', coverUrl: '' }, (set) => {
 	if (typeof window === 'undefined') return;
 	let version = 0;
 	let coverUrl = '';
@@ -20,7 +26,7 @@ export const selfStudySubject = readable<Branding>({ name: '', coverUrl: '' }, (
 			const nextUrl = record?.cover ? URL.createObjectURL(record.cover) : '';
 			if (coverUrl) URL.revokeObjectURL(coverUrl);
 			coverUrl = nextUrl;
-			set({ name, coverUrl, material: record?.files[0]?.name.replace(/\.[^./]+$/, '') });
+			set({ id, name, coverUrl, material: record?.files[0]?.name.replace(/\.[^./]+$/, '') });
 		} catch { /* Keep the page defaults if browser storage is unavailable. */ }
 	}
 	const onStorage = (event: StorageEvent) => {
@@ -34,6 +40,6 @@ export const selfStudySubject = readable<Branding>({ name: '', coverUrl: '' }, (
 		window.removeEventListener('storage', onStorage);
 		window.removeEventListener('focus', refresh);
 		if (coverUrl) URL.revokeObjectURL(coverUrl);
-		set({ name: '', coverUrl: '' });
+		set({ id: '', name: '', coverUrl: '' });
 	};
 });

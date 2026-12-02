@@ -3,8 +3,9 @@
 	import { resolve } from '$app/paths';
 	import OrbitMark from '$lib/components/icons/OrbitMark.svelte';
 	import { onMount } from 'svelte';
-	import { selfStudySubject } from '$lib/data/selfStudySubject';
-	const courseName = $derived($selfStudySubject.name || '航空航天探索实验室');
+	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
+	import { platformEditionInfo } from '$lib/data/platformEdition';
+	const courseName = $derived(appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label));
 
 	let phase = $state(0); // 0=hidden, 1=badge, 2=title, 3=cta
 

@@ -41,6 +41,8 @@
 		onToast?: (message: string) => void;
 		/** 当前版本暂不提供管理员面板入口。 */
 		showAdminPanel?: boolean;
+		/** 航空教学版本不提供论文辅助，因此不显示论文功能开关。 */
+		showPaperAssistantControl?: boolean;
 		/** 打开时先显示哪个标签页，默认「通用」（导航栏的「数据」按钮用它直达数据管理） */
 		initialTab?: TabId;
 	};
@@ -56,6 +58,7 @@
 		onDeleteAllChats = () => {},
 		onToast = () => {},
 		showAdminPanel = false,
+		showPaperAssistantControl = true,
 		initialTab = 'general',
 		paperSetting,
 		qaExamSetting,
@@ -380,7 +383,7 @@
 						<General {settings} {saveSettings} onSave={notifySaved} />
 					{:else if selectedTab === 'control'}
 						<SpacePaperSetting rows={[
-							{ label: '论文辅助', visible: $paperSetting, toggle: () => paperSetting.set(!$paperSetting) },
+							...(showPaperAssistantControl ? [{ label: '论文辅助', visible: $paperSetting, toggle: () => paperSetting.set(!$paperSetting) }] : []),
 							{ label: '智能测评', visible: $qaExamSetting, toggle: () => qaExamSetting.set(!$qaExamSetting) },
 							{ label: '小轨', visible: $assistantSetting, toggle: () => assistantSetting.set(!$assistantSetting) }
 						]} />

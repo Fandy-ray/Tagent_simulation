@@ -69,16 +69,24 @@ function explain(status: number, payload: unknown): AdminError {
 	);
 }
 
-async function adminRequest<T>(path: string, method = 'GET', token?: string): Promise<T> {
+async function adminRequest<T>(
+	path: string,
+	method = 'GET',
+	token?: string,
+	body?: unknown
+): Promise<T> {
 	const value = (token ?? get(adminToken)).trim();
 	if (!value) {
 		throw new AdminError('先输入管理口令。', 403, 'forbidden');
 	}
 	let response: Response;
 	try {
+		const headers = new Headers({ 'X-Agent-Admin-Token': value });
+		if (body !== undefined) headers.set('Content-Type', 'application/json');
 		response = await fetch(`${agentBase()}${path}`, {
 			method,
-			headers: { 'X-Agent-Admin-Token': value }
+			headers,
+			...(body === undefined ? {} : { body: JSON.stringify(body) })
 		});
 	} catch {
 		throw new AdminError('连不上 basic-agent，确认它已经启动。', 0);
@@ -102,6 +110,14 @@ export async function verifyAdminToken(token: string): Promise<void> {
 	adminLockReason.set('');
 	adminToken.set(token.trim());
 }
+
+export const updatePlatformEdition = (edition: 'simulation' | 'aerospace') =>
+	adminRequest<{ edition: 'simulation' | 'aerospace' }>(
+		'/admin/platform-edition',
+		'PUT',
+		undefined,
+		{ edition }
+	);
 
 // ====================== 学习记录 ======================
 export type StudentSummary = {
