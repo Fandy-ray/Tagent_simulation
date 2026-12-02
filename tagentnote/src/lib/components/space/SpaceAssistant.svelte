@@ -1,9 +1,15 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAgentModels, streamAgentChat } from '$lib/apis/agent';
-	import { explorationSource, learningContextParams, spaceStages, type SpaceStage } from '$lib/data/spaceLearning';
+	import {
+		explorationSource,
+		learningContextParams,
+		spaceStages,
+		type SpaceStage
+	} from '$lib/data/spaceLearning';
 	import { saveSpaceRecord } from '$lib/data/spaceRecords';
 	import MarkdownContent from '$lib/components/chat/MarkdownContent.svelte';
 	import SatelliteFace from './SatelliteFace.svelte';
@@ -42,6 +48,7 @@
 	let failure = $state('');
 	let notice = $state('');
 	let opened = $state(false);
+	let embedded = $state(false);
 	let showSettings = $state(false);
 	let showNotes = $state(false);
 	let noteTitle = $state('');
@@ -54,16 +61,26 @@
 	const context = $derived(
 		[stage && spaceStages[stage].label, topic, lesson, resourceTitle].filter(Boolean).join(' · ')
 	);
+	function createId() {
+		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+			return crypto.randomUUID();
+		}
+		return `space-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+	}
+
 	const qaHref = $derived.by(() => {
-		const params = stage && topicId
-			? learningContextParams(stage, topicId, lessonId)
-			: new URLSearchParams();
+		const params =
+			stage && topicId
+				? learningContextParams(stage, topicId, lessonId)
+				: new SvelteURLSearchParams();
 		const root = resolve('/space-exploration');
 		const { pathname, search, hash } = page.url;
-		const source = pathname === root || pathname.startsWith(root + '/')
-			? pathname + search + hash
-			: explorationSource(page.url, root);
+		const source =
+			pathname === root || pathname.startsWith(root + '/')
+				? pathname + search + hash
+				: explorationSource(page.url, root);
 		if (source) params.set('returnTo', source);
+		if (preferredModel) params.set('model', preferredModel);
 		return resolve('/qa') + (params.size ? '?' + params : '');
 	});
 
@@ -75,14 +92,21 @@
 	}
 
 	onMount(() => {
+		embedded = autoOpen && window.parent !== window;
 		if (!autoOpen) return;
 		void openChat().then(() => notifyEmbeddedHost('xiaogui-ready'));
 	});
 
 	function notifyEmbeddedHost(type: 'xiaogui-ready' | 'xiaogui-close') {
 		if (autoOpen && window.parent !== window) {
-			const origin = new URLSearchParams(window.location.search).get('parent_origin') ?? 'https://science.nasa.gov';
-			if (/^https:\/\/(?:science\.nasa\.gov|svs\.gsfc\.nasa\.gov|plus\.nasa\.gov|www\.nasa\.gov|www\.cmse\.gov\.cn|www\.usgs\.gov)$/.test(origin)) {
+			const origin =
+				new URLSearchParams(window.location.search).get('parent_origin') ??
+				'https://science.nasa.gov';
+			if (
+				/^https:\/\/(?:science\.nasa\.gov|svs\.gsfc\.nasa\.gov|plus\.nasa\.gov|www\.nasa\.gov|www\.cmse\.gov\.cn|www\.usgs\.gov)$/.test(
+					origin
+				)
+			) {
 				window.parent.postMessage({ type }, origin);
 			}
 		}
@@ -94,7 +118,7 @@
 		if (!question || pending) return;
 		const controller = new AbortController();
 		request = controller;
-		const ids = crypto.randomUUID();
+		const ids = createId();
 		const history = messages
 			.filter((item) => item.role === 'user' || item.ready)
 			.slice(-12)
@@ -173,7 +197,7 @@
 		if (!content) return;
 		try {
 			saveSpaceRecord({
-				id: `mascot/note/${crypto.randomUUID()}`,
+				id: `mascot/note/${createId()}`,
 				kind: '笔记',
 				context: context || '航天探索',
 				title: noteTitle.trim() || resourceTitle || lesson || '小轨学习笔记',
@@ -230,25 +254,41 @@
 					onclick={() => {
 						showNotes = false;
 						showSettings = !showSettings;
-					}}
-				><Cog6 className="size-5" /></button>
-				<button class="close" type="button" aria-label="关闭小轨对话" onclick={() => {
-					if (autoOpen && window.parent === window && window.opener === null) window.close();
-					dialog.close();
-				}}
-					>×</button
+					}}><Cog6 className="size-5" /></button
+				>
+				<button
+					class="close"
+					type="button"
+					aria-label="关闭小轨对话"
+					onclick={() => {
+						if (autoOpen && window.parent === window && window.opener === null) window.close();
+						dialog.close();
+					}}>×</button
 				>
 			</header>
 			{#if showSettings}
 				<section class="extension-help" aria-labelledby="xiaogui-extension-title">
 					<h3 id="xiaogui-extension-title">安装浏览器扩展</h3>
 					<ol>
-						<li>在地址栏打开 Edge 的 <code>edge://extensions</code> 或 Chrome 的 <code>chrome://extensions</code>。</li>
-						<li>开启「开发者模式」，点「加载已解压的扩展」，选择项目根目录下的 <code>browser-extension</code> 文件夹。</li>
-						<li>保持本地 TAgent 和模型服务运行。从空天资料库打开支持的外部资料，点原站右下角的小轨开始问答。</li>
+						<li>
+							在地址栏打开 Edge 的 <code>edge://extensions</code> 或 Chrome 的
+							<code>chrome://extensions</code>。
+						</li>
+						<li>
+							开启「开发者模式」，点「加载已解压的扩展」，选择项目根目录下的 <code
+								>browser-extension</code
+							> 文件夹。
+						</li>
+						<li>
+							保持本地 TAgent
+							和模型服务运行。从空天资料库打开支持的外部资料，点原站右下角的小轨开始问答。
+						</li>
 					</ol>
 					<p>扩展更新后，在扩展管理页点「重新加载」，再从资料库重新打开原站。</p>
-					<button class="text-button" type="button" onclick={() => (showSettings = false)}>返回对话</button>
+					<p>非本机 HTTPS 部署首次嵌入时会请求允许；选择取消会在新标签页打开。</p>
+					<button class="text-button" type="button" onclick={() => (showSettings = false)}
+						>返回对话</button
+					>
 				</section>
 			{/if}
 			{#if showNotes}
@@ -256,16 +296,32 @@
 					<h3 id="xiaogui-note-title">记学习笔记</h3>
 					<form class="note-form" onsubmit={saveNote}>
 						<label>标题（可选）<input bind:value={noteTitle} maxlength="100" /></label>
-						<label>笔记正文<textarea bind:value={noteText} rows="6" maxlength="5000" required placeholder="写下你的观察、疑问或收获…"></textarea></label>
+						<label
+							>笔记正文<textarea
+								bind:value={noteText}
+								rows="6"
+								maxlength="5000"
+								required
+								placeholder="写下你的观察、疑问或收获…"></textarea></label
+						>
 						{#if noteError}<p class="error" role="alert">{noteError}</p>{/if}
 						<div class="footer-actions">
-							<button class="text-button" type="button" onclick={() => (showNotes = false)}>返回对话</button>
+							<button class="text-button" type="button" onclick={() => (showNotes = false)}
+								>返回对话</button
+							>
 							<button class="send" type="submit" disabled={!noteText.trim()}>保存笔记</button>
 						</div>
 					</form>
 				</section>
 			{/if}
-			<div class="thread" class:settings-hidden={showSettings || showNotes} bind:this={thread} role="log" aria-label="对话记录" aria-busy={pending}>
+			<div
+				class="thread"
+				class:settings-hidden={showSettings || showNotes}
+				bind:this={thread}
+				role="log"
+				aria-label="对话记录"
+				aria-busy={pending}
+			>
 				{#if !messages.length}<p class="welcome">你好，我是小轨。你想了解什么航天问题？</p>{/if}
 				{#each messages as message, index (message.id)}
 					<div class="message" class:user-message={message.role === 'user'}>
@@ -296,8 +352,17 @@
 					<button class="send" type="submit" disabled={pending || !draft.trim()}>发送</button>
 				</div>
 				<div class="footer-actions">
-					<a class="text-button" href={qaHref} onclick={() => dialog.close()}>打开完整答疑 ↗</a>
-					<button class="text-button" type="button" onclick={() => (showNotes = true)}>记笔记</button>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- qaHref is resolved above and includes the learning context. -->
+					<a
+						class="text-button"
+						href={qaHref}
+						target={embedded ? '_blank' : undefined}
+						rel={embedded ? 'noopener noreferrer' : undefined}
+						onclick={() => dialog.close()}>打开完整答疑 ↗</a
+					>
+					<button class="text-button" type="button" onclick={() => (showNotes = true)}
+						>记笔记</button
+					>
 				</div>
 			</form>
 		</div>

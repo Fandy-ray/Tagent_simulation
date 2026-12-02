@@ -288,7 +288,7 @@
 				</div>
 
 				<div class="ml-auto flex min-w-0 flex-none items-center self-start text-gray-400">
-					
+
 					<div
 						class="mt-1 mr-1 inline-flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px]"
 						role="group"

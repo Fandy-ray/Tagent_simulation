@@ -2,11 +2,21 @@
 	import '$lib/styles/space-theme.css';
 	import OrbitMark from '$lib/components/icons/OrbitMark.svelte';
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
 	import { platformEditionInfo } from '$lib/data/platformEdition';
 
 	import { getAgentModels } from '$lib/apis/agent';
+	import { invalidateNotebookKnowledge } from '$lib/apis/opennotebook';
+	import {
+		authMode,
+		availableCourses,
+		chooseCourse,
+		currentAccount,
+		currentCourseId,
+		logout
+	} from '$lib/apis/auth';
 
 	type AgentType = 'qa' | 'notebook' | 'quiz';
 
@@ -20,11 +30,15 @@
 	let models = $state<{ id: string; name: string }[]>([]);
 	let selectedModelId = $state('');
 	let modelsError = $state('');
-	const courseName = $derived(appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label));
+	const courseName = $derived(
+		appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label)
+	);
 	const courseCover = $derived($selfStudySubject.id !== 'space' ? $selfStudySubject.coverUrl : '');
 	let modelsLoading = $state(true);
 
-	onMount(() => {
+	const loadModels = () => {
+		modelsError = '';
+		models = [];
 		void getAgentModels()
 			.then((list) => {
 				models = list.data.map((model) => ({
@@ -42,7 +56,22 @@
 			.finally(() => {
 				modelsLoading = false;
 			});
-	});
+	};
+	onMount(loadModels);
+	const changeCourse = async (event: Event) => {
+		const select = event.currentTarget as HTMLSelectElement;
+		try {
+			await chooseCourse(select.value);
+			invalidateNotebookKnowledge();
+			loadModels();
+		} catch {
+			select.value = $currentCourseId;
+		}
+	};
+	const signOut = async () => {
+		await logout();
+		await goto(resolve('/welcome'));
+	};
 
 	const agents: AgentCard[] = [
 		{
@@ -111,10 +140,45 @@
 			{#if courseCover}
 				<img class="course-image" src={courseCover} alt="" />
 			{:else}
-			<img class="course-image deep-space-image" src={resolve('/images/hubble-orbit.jpg')} alt="" />
-			<img class="course-image station-image" src={resolve('/images/flight-deck-hero-light.png')} alt="" />
+				<img
+					class="course-image deep-space-image"
+					src={resolve('/images/hubble-orbit.jpg')}
+					alt=""
+				/>
+				<img
+					class="course-image station-image"
+					src={resolve('/images/flight-deck-hero-light.png')}
+					alt=""
+				/>
 			{/if}
 		</section>
+		{#if $authMode === 'enabled' && $currentAccount}
+			<div class="mt-5 flex flex-wrap items-center gap-3 text-sm">
+				<span class="text-gray-300"
+					>{$currentAccount.name || $currentAccount.username || $currentAccount.email}</span
+				>
+				<label for="course-switch" class="text-gray-400">当前课程</label>
+				<select
+					id="course-switch"
+					value={$currentCourseId}
+					onchange={changeCourse}
+					class="rounded-lg border border-white/20 bg-gray-800 px-3 py-2 text-white"
+				>
+					<option value="general">通用区</option>
+					{#each $availableCourses as course (course.id)}<option value={course.id}
+							>{course.name}</option
+						>{/each}
+				</select>
+				<a href={resolve('/account')} class="ml-auto text-cyan-300 hover:underline">我的账号</a>
+				{#if $currentAccount.role === 'admin'}<a
+						href={resolve('/admin/accounts')}
+						class="text-cyan-300 hover:underline">管理</a
+					>{/if}
+				<button type="button" onclick={signOut} class="text-gray-300 hover:text-white"
+					>退出登录</button
+				>
+			</div>
+		{/if}
 
 		<section class="workspace" aria-labelledby="agent-mode-title">
 			<div class="workspace-heading">
@@ -154,6 +218,7 @@
 
 			<div class="agent-list">
 				{#each agents as agent (agent.type)}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- agentHref() resolves every internal route. -->
 					<a
 						class="agent-card"
 						href={agentHref(agent.type)}

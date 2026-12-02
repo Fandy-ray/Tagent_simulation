@@ -7,15 +7,19 @@
 from __future__ import annotations
 
 import ipaddress
+import json
+import os
 import random
 import threading
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from langchain_core.documents import Document
 
 from app.config import EXAM_CONTEXT_CHAR_LIMIT, EXAM_SAMPLE_K
+from app.errors.notebook import NotebookError
+from app.infra.notebook_identity import current_notebook_identity
 from app.rag.knowledge_base import select_quiz_documents
 
 
@@ -60,11 +64,19 @@ class OpenNotebookKnowledgeBase:
         token: str = "",
         timeout: float = 15.0,
         client: httpx.Client | None = None,
+        account_mode: bool = False,
     ):
         if not base_url:
             raise ValueError("OpenNotebook base_url is required.")
+        if account_mode:
+            target = urlsplit(base_url)
+            if (target.scheme != "http" or target.hostname not in {"127.0.0.1", "::1"}
+                    or target.username or target.password or target.path not in {"", "/"}
+                    or target.query or target.fragment):
+                raise ValueError("Account-mode notebook API must use loopback HTTP")
         self.base_url = base_url.rstrip("/")
         self.token = token
+        self.account_mode = account_mode
         self.timeout = timeout
         self._client = client
         self._owns_client = client is None
@@ -79,6 +91,8 @@ class OpenNotebookKnowledgeBase:
         return {**self.describe(), "timeout_seconds": self.timeout, "auth": bool(self.token)}
 
     def warm_up(self) -> None:
+        if self.account_mode:
+            return  # A process-wide warmup has no verified student identity.
         self.ping()
 
     def ensure_index(self) -> list[Document]:
@@ -108,19 +122,30 @@ class OpenNotebookKnowledgeBase:
         raise OpenNotebookError("OpenNotebook 健康检查失败。")
 
     def retrieve(self, query: str, notebook_ids: list[str] | None = None):
+        if notebook_ids == []:
+            return "", []
         documents = self._search_documents(query, limit=4, notebook_ids=notebook_ids)
         context = "\n\n---\n\n".join(document.page_content for document in documents)
         return context, documents
 
     def search(self, query: str, *, k: int = 3, notebook_ids: list[str] | None = None) -> list[Document]:
+        if notebook_ids == []:
+            return []
         return self._search_documents(query, limit=k, notebook_ids=notebook_ids)
 
     def chunks(self, notebook_ids: list[str] | None = None) -> list[Document]:
+        if notebook_ids == []:
+            return []
         scoped = _normalize_ids(notebook_ids)
         if scoped:
             documents = self._list_documents(notebook_ids=scoped)
             if not documents:
                 raise OpenNotebookError("选中的笔记本没有可出题的笔记或来源。")
+            return documents
+        if self.account_mode:
+            documents = self._list_documents()
+            if not documents:
+                raise OpenNotebookError("OpenNotebook 没有可出题的笔记或来源。")
             return documents
         if self._chunks is not None:
             return self._chunks
@@ -135,6 +160,8 @@ class OpenNotebookKnowledgeBase:
     def sample_exam_pieces(
         self, topic: str | None = None, notebook_ids: list[str] | None = None
     ) -> list[tuple[str, str]]:
+        if notebook_ids == []:
+            return []
         """出卷取材的片段和来源。笔记本里的都是学生自己的材料，来源一律记 opennotebook。"""
         if topic:
             documents = self._search_documents(topic, limit=EXAM_SAMPLE_K, notebook_ids=notebook_ids)
@@ -162,7 +189,7 @@ class OpenNotebookKnowledgeBase:
     def _client_or_create(self) -> httpx.Client:
         if self._client is None:
             headers = {"Accept": "application/json"}
-            if self.token:
+            if self.token and not self.account_mode:
                 headers["Authorization"] = f"Bearer {self.token}"
                 headers["X-Password"] = self.token
             self._client = httpx.Client(
@@ -176,6 +203,19 @@ class OpenNotebookKnowledgeBase:
         return self._client
 
     def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        if self.account_mode:
+            identity = current_notebook_identity()
+            if identity is None:
+                raise OpenNotebookError("账号模式检索缺少已验证的请求身份。")
+            if not identity.cookie:
+                raise OpenNotebookError("账号模式检索缺少会话。")
+            headers = dict(kwargs.pop("headers", {}))
+            headers["Cookie"] = f"{os.getenv('TAGENT_SESSION_COOKIE_NAME', '__Host-tagent_session')}={identity.cookie}"
+            headers["X-Tagent-Account-Id"] = identity.account_id
+            if method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+                headers["Origin"] = identity.public_origin
+                headers["X-Tagent-CSRF"] = identity.csrf
+            kwargs["headers"] = headers
         try:
             response = self._client_or_create().request(method, path, **kwargs)
         except httpx.HTTPError as exc:
@@ -246,6 +286,8 @@ class OpenNotebookKnowledgeBase:
     def _list_documents(self, notebook_ids: list[str] | None = None) -> list[Document]:
         documents: list[Document] = []
         names = self._notebook_names()
+        if self.account_mode and notebook_ids and any(item not in names for item in notebook_ids):
+            raise OpenNotebookError("选中的笔记本不属于当前账号或已被删除。")
         for path, fallback_title, notebook_id in _list_paths(notebook_ids):
             try:
                 payload = self._json("GET", path)
@@ -265,6 +307,8 @@ class OpenNotebookKnowledgeBase:
 
     def _membership(self, notebook_ids: list[str]) -> dict[str, dict[str, str]]:
         names = self._notebook_names()
+        if self.account_mode and any(item not in names for item in notebook_ids):
+            raise OpenNotebookError("选中的笔记本不属于当前账号或已被删除。")
         members: dict[str, dict[str, str]] = {}
         for notebook_id in notebook_ids:
             info = {
@@ -339,6 +383,82 @@ class OpenNotebookKnowledgeBase:
         if ident.startswith("source:"):
             return _document_from_hit(self._json("GET", f"/api/sources/{ident}"), fallback_title=fallback_title)
         return document
+
+
+class _PayloadResponse:
+    def __init__(self, status_code: int, payload: Any):
+        self.status_code = status_code
+        self._payload = payload
+        raw = json.dumps(payload, ensure_ascii=False) if payload is not None else ""
+        self.content = raw.encode()
+        self.text = raw
+        self.headers = {"content-type": "application/json"}
+        self.reason_phrase = "error" if status_code >= 400 else "OK"
+
+    def json(self) -> Any:
+        return self._payload
+
+
+class InProcessNotebookKnowledgeBase(OpenNotebookKnowledgeBase):
+    """笔记本就在本进程里：检索不再 HTTP 打 5055。对外方法和 HTTP 版一样。"""
+
+    def __init__(self, notebook):
+        super().__init__(base_url="http://127.0.0.1")
+        self._owns_client = False
+        self._nb = notebook
+
+    def describe(self) -> dict[str, Any]:
+        return {"kind": "notebook", "url": "in-process"}
+
+    def admin_snapshot(self) -> dict[str, Any]:
+        return {**self.describe(), "timeout_seconds": 0, "auth": bool(self._nb.settings.password)}
+
+    def _request(self, method: str, path: str, **kwargs) -> _PayloadResponse:
+        try:
+            status, payload = self._dispatch(method, path, kwargs.get("json"))
+        except NotebookError as exc:
+            status, payload = exc.status, {"detail": exc.detail}
+        except Exception as exc:
+            raise OpenNotebookError(f"笔记本服务出错：{exc}") from exc
+        return _PayloadResponse(status, payload)
+
+    def _dispatch(self, method: str, path: str, body: dict | None) -> tuple[int, Any]:
+        parsed = urlsplit(path)
+        query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
+        route = parsed.path.rstrip("/") or "/"
+        if method == "GET" and route == "/api/notebooks":
+            return 200, self._nb.notebooks.list(archived=None, order_by="updated desc")
+        if method == "GET" and route == "/api/notes":
+            return 200, self._nb.notes.list(query.get("notebook_id") or None)
+        if method == "GET" and route == "/api/sources":
+            return 200, self._nb.sources.list(
+                notebook_id=query.get("notebook_id") or None,
+                limit=int(query.get("limit") or 100),
+                offset=0,
+                sort_by="updated",
+                sort_order="desc",
+            )
+        if method == "GET" and route.startswith("/api/notes/"):
+            return 200, self._nb.notes.get(route[len("/api/notes/"):])
+        if method == "GET" and route.startswith("/api/sources/"):
+            ident = route[len("/api/sources/"):]
+            if "/" in ident:
+                return 404, {"detail": "Not Found"}
+            return 200, self._nb.sources.get(ident)
+        if method == "POST" and route == "/api/search":
+            payload = body or {}
+            return 200, self._nb.search.search(
+                query=payload.get("query") or "",
+                kind=payload.get("type") or "text",
+                limit=int(payload.get("limit") or 10),
+                sources=bool(payload.get("search_sources", True)),
+                notes=bool(payload.get("search_notes", True)),
+                minimum_score=float(payload.get("minimum_score") or 0),
+                raw_scope=payload.get("notebook_ids"),
+            )
+        if method == "GET" and route in {"/health", "/api/health", "/api/config"}:
+            return 200, {"status": "healthy"}
+        return 404, {"detail": "Not Found"}
 
 
 def _as_list(payload: Any) -> list[Any]:

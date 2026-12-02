@@ -3,9 +3,12 @@
 	import { resolve } from '$app/paths';
 	import OrbitMark from '$lib/components/icons/OrbitMark.svelte';
 	import { onMount } from 'svelte';
+	import { authMode, currentAccount } from '$lib/apis/auth';
 	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
 	import { platformEditionInfo } from '$lib/data/platformEdition';
-	const courseName = $derived(appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label));
+	const courseName = $derived(
+		appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label)
+	);
 
 	let phase = $state(0); // 0=hidden, 1=badge, 2=title, 3=cta
 
@@ -87,7 +90,12 @@
 
 		<p class="subtitle" class:show={phase >= 2}>课程答疑 · 论文辅助 · 知识笔记本 · 智能测评</p>
 
-		<button class="cta-btn" class:show={phase >= 3} onclick={() => goto(resolve('/agent-select'))}>
+		<button
+			class="cta-btn"
+			class:show={phase >= 3}
+			onclick={() =>
+				goto(resolve($authMode === 'enabled' && !$currentAccount ? '/login' : '/agent-select'))}
+		>
 			<span class="cta-text">进入平台</span>
 			<span class="cta-arrow">→</span>
 		</button>
@@ -134,7 +142,11 @@
 		inset: 0;
 		background-image:
 			linear-gradient(color-mix(in srgb, var(--m3-primary) 10%, transparent) 1px, transparent 1px),
-			linear-gradient(90deg, color-mix(in srgb, var(--m3-primary) 10%, transparent) 1px, transparent 1px);
+			linear-gradient(
+				90deg,
+				color-mix(in srgb, var(--m3-primary) 10%, transparent) 1px,
+				transparent 1px
+			);
 		background-size: 52px 52px;
 		animation: grid-drift 18s linear infinite;
 		pointer-events: none;

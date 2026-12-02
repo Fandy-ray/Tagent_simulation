@@ -9,8 +9,7 @@ from pathlib import Path
 from threading import Lock
 
 
-EDITIONS = {"simulation", "aerospace"}
-DEFAULT_EDITION = "aerospace"
+from app.schema.platform import DEFAULT_EDITION, EDITIONS
 
 
 class PlatformEditionRepository:
@@ -36,11 +35,11 @@ class PlatformEditionRepository:
                 with tempfile.NamedTemporaryFile(
                     mode="w", encoding="utf-8", dir=self.path.parent, delete=False
                 ) as temporary:
+                    temporary_path = Path(temporary.name)
                     json.dump({"edition": edition}, temporary)
                     temporary.write("\n")
-                    temporary_path = Path(temporary.name)
                 os.replace(temporary_path, self.path)
             finally:
-                if temporary_path is not None and temporary_path.exists():
-                    temporary_path.unlink()
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
         return edition

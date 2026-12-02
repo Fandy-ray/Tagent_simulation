@@ -4,6 +4,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/stores';
+	import { authMode, logout } from '$lib/apis/auth';
 
 	import MockSidebar from '$lib/components/chat/MockSidebar.svelte';
 	import type { FolderFormValue } from '$lib/components/chat/FolderModal.svelte';
@@ -207,7 +208,10 @@
 			onPlayground={() => goto(resolve('/playground'))}
 			onAdmin={() => goto(resolve('/admin/users/overview'))}
 			onShortcuts={() => goto(resolve('/qa?sidebar-action=shortcuts'))}
-			onSignOut={() => goto(resolve('/space-exploration'))}
+			onSignOut={async () => {
+				if ($authMode === 'enabled') await logout();
+				await goto(resolve($authMode === 'enabled' ? '/welcome' : '/space-exploration'));
+			}}
 			onCreateFolder={createFolder}
 			onUpdateFolder={updateFolder}
 			onDeleteFolder={deleteFolder}
@@ -319,12 +323,17 @@
 		border-color: var(--qa-line);
 	}
 
-	.workspace-page :global(#workspace-container :is(a, button).bg-white.text-black:not([role='checkbox'])) {
+	.workspace-page
+		:global(#workspace-container :is(a, button).bg-white.text-black:not([role='checkbox'])) {
 		background: var(--qa-active);
 		color: var(--qa-on-active);
 	}
 
-	.workspace-page :global(#workspace-container :is(a, button).bg-white.text-black:not([role='checkbox']):hover:not(:disabled)) {
+	.workspace-page
+		:global(
+			#workspace-container
+				:is(a, button).bg-white.text-black:not([role='checkbox']):hover:not(:disabled)
+		) {
 		filter: brightness(1.12);
 	}
 

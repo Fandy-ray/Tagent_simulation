@@ -10,6 +10,7 @@
 import { get, writable } from 'svelte/store';
 
 import { agentBase } from '$lib/apis/agent';
+import { authMode, currentAccount, sessionHeaders } from '$lib/apis/auth';
 import { adminToken, clearAdminToken } from '$lib/data/adminToken';
 
 export {
@@ -38,6 +39,9 @@ function explain(status: number, payload: unknown): AdminError {
 	const error = (payload as { error?: { message?: string; code?: string } })?.error;
 	const code = error?.code;
 	const message = error?.message ?? '';
+	if (get(authMode) === 'enabled' && status === 403) {
+		return new AdminError(message || '当前账号没有权限。', status, code);
+	}
 	if (code === 'admin_token_not_configured') {
 		return new AdminError(
 			'后端还没有管理口令：跑一次启动脚本（start.command / start.bat）会自动生成。',
@@ -75,17 +79,27 @@ async function adminRequest<T>(
 	token?: string,
 	body?: unknown
 ): Promise<T> {
-	const value = (token ?? get(adminToken)).trim();
-	if (!value) {
-		throw new AdminError('先输入管理口令。', 403, 'forbidden');
+	const accountMode = get(authMode) === 'enabled';
+	let headers: Headers;
+	if (accountMode) {
+		if (get(currentAccount)?.role !== 'admin') {
+			throw new AdminError('需要管理员账号。', 403, 'admin_required');
+		}
+		headers = sessionHeaders(method);
+	} else {
+		const value = (token ?? get(adminToken)).trim();
+		if (!value) {
+			throw new AdminError('先输入管理口令。', 403, 'forbidden');
+		}
+		headers = new Headers({ 'X-Agent-Admin-Token': value });
 	}
+	if (body !== undefined) headers.set('Content-Type', 'application/json');
 	let response: Response;
 	try {
-		const headers = new Headers({ 'X-Agent-Admin-Token': value });
-		if (body !== undefined) headers.set('Content-Type', 'application/json');
 		response = await fetch(`${agentBase()}${path}`, {
 			method,
 			headers,
+			credentials: 'same-origin',
 			...(body === undefined ? {} : { body: JSON.stringify(body) })
 		});
 	} catch {
@@ -95,7 +109,7 @@ async function adminRequest<T>(
 	if (!response.ok) {
 		const error = explain(response.status, payload);
 		// 用的是记着的口令却被拒了：别停在一页报错上，回到输入口令那一页
-		if (token === undefined && response.status === 403) {
+		if (!accountMode && token === undefined && response.status === 403) {
 			adminLockReason.set(error.message);
 			clearAdminToken();
 		}

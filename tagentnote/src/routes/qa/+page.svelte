@@ -2,7 +2,12 @@
 	import '$lib/styles/space-theme.css';
 	import './workspace.css';
 	import CosmicLayer from '$lib/components/space/CosmicLayer.svelte';
-	import { explorationSource, learningContext, learningContextParams, spaceStages } from '$lib/data/spaceLearning';
+	import {
+		appendLearningContext,
+		explorationSource,
+		learningContext,
+		spaceStages
+	} from '$lib/data/spaceLearning';
 	import { saveSpaceRecord } from '$lib/data/spaceRecords';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	type SpeechRecognitionResultLike = { [index: number]: { transcript: string } };
@@ -24,8 +29,16 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/stores';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { authMode, currentAccount, logout } from '$lib/apis/auth';
 	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
-	import { selfStudyPaperSetting, spacePaperSetting, selfStudyQaExamSetting, spaceQaExamSetting, spaceAssistantSetting, selfStudyAssistantSetting } from '$lib/data/spacePaperSetting';
+	import {
+		selfStudyPaperSetting,
+		spacePaperSetting,
+		selfStudyQaExamSetting,
+		spaceQaExamSetting,
+		spaceAssistantSetting,
+		selfStudyAssistantSetting
+	} from '$lib/data/spacePaperSetting';
 	import { platformEdition, platformEditionInfo } from '$lib/data/platformEdition';
 
 	import {
@@ -129,7 +142,9 @@
 			: $selfStudySubject.name || platformEditionInfo.aerospace.label
 	);
 	const selfStudyMaterial = $derived(
-		$platformEdition === 'simulation' && $selfStudySubject.id !== 'space' ? $selfStudySubject.material : undefined
+		$platformEdition === 'simulation' && $selfStudySubject.id !== 'space'
+			? $selfStudySubject.material
+			: undefined
 	);
 	let explorationReturn = $derived.by(() => {
 		if (sourcePage) return sourcePage;
@@ -181,7 +196,9 @@
 		setPaperSplit(target);
 	}
 	let assistMode = $state<AssistMode>(
-		untrack(() => showPaperAssistant && $page.url.searchParams.get('mode') === 'paper' ? 'paper' : 'qa')
+		untrack(() =>
+			showPaperAssistant && $page.url.searchParams.get('mode') === 'paper' ? 'paper' : 'qa'
+		)
 	);
 	let temporaryChat = $state($page.url.searchParams.get('temporary-chat') === 'true');
 	let messageQueue = $state<QueuedPrompt[]>([]);
@@ -516,7 +533,11 @@
 		if (!temporaryChat) {
 			// 仅当 URL 显式带 chat= 时恢复；从智能体入口进入应是全新空对话画面
 			const urlChat = $page.url.searchParams.get('chat');
-			const requestedMode = !showPaperAssistant ? 'qa' : $page.url.searchParams.has('mode') ? assistMode : null;
+			const requestedMode = !showPaperAssistant
+				? 'qa'
+				: $page.url.searchParams.has('mode')
+					? assistMode
+					: null;
 			const restoreId =
 				urlChat &&
 				stored.chats.some(
@@ -938,11 +959,7 @@
 	const syncUrl = () => {
 		const params = new SvelteURLSearchParams();
 		if (sourcePage) params.set('returnTo', sourcePage);
-		if (exploration) {
-			for (const [key, value] of learningContextParams(exploration.stage, exploration.topic.id, exploration.lesson?.id)) {
-				params.set(key, value);
-			}
-		}
+		appendLearningContext(params, exploration);
 
 		if (selectedModelId) {
 			params.set('model', selectedModelId);
@@ -1058,7 +1075,12 @@
 		bumpGeneration();
 		generating = false;
 		commitActive();
-		void goto(explorationReturn || platformEditionInfo[$platformEdition].agentHome);
+		if (explorationReturn) {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- validated exploration path with its learning query.
+			void goto(explorationReturn);
+		} else {
+			void goto(resolve(platformEditionInfo[$platformEdition].agentHome));
+		}
 	};
 
 	const openSettings = () => {
@@ -1188,11 +1210,12 @@
 		void goto(resolve('/admin'));
 	};
 
-	const signOut = () => {
+	const signOut = async () => {
 		bumpGeneration();
 		generating = false;
 		commitActive();
-		void goto(resolve('/space-exploration'));
+		if ($authMode === 'enabled') await logout();
+		void goto(resolve($authMode === 'enabled' ? '/welcome' : '/space-exploration'));
 	};
 
 	const unarchiveChat = (chatId: string) => {
@@ -1418,11 +1441,13 @@
 	};
 
 	const openExam = () => {
-		void goto(
-			resolve(
-				`/exam?model=${encodeURIComponent(servedModelId)}&from=qa&topic=${encodeURIComponent(collectionId)}${explorationReturn ? '&returnTo=' + encodeURIComponent(explorationReturn) : ''}`
-			)
-		);
+		const params = new SvelteURLSearchParams({ from: 'qa' });
+		if (servedModelId) params.set('model', servedModelId);
+		const topic = exploration?.topic.title ?? collectionId;
+		if (topic) params.set('topic', topic);
+		if (explorationReturn) params.set('returnTo', explorationReturn);
+		appendLearningContext(params, exploration);
+		void goto(resolve(`/exam?${params.toString()}`));
 	};
 
 	const openNotes = () => {
@@ -1436,6 +1461,7 @@
 			params.set('collection', collectionId);
 		}
 		if (activeChatId) params.set('chat', activeChatId);
+		appendLearningContext(params, exploration);
 		void goto(resolve(`/notebook?${params.toString()}`));
 	};
 
@@ -2525,7 +2551,10 @@
 	}}
 />
 
-<main class:space-context={Boolean(exploration)} class="space-theme workspace-palette qa-workspace flex h-dvh overflow-hidden bg-gray-900 text-white">
+<main
+	class:space-context={Boolean(exploration)}
+	class="space-theme workspace-palette qa-workspace flex h-dvh overflow-hidden bg-gray-900 text-white"
+>
 	{#if exploration}<CosmicLayer />{/if}
 	{#if sidebarOpen}
 		<MockSidebar
@@ -2576,9 +2605,7 @@
 			onMoveFolder={handleMoveFolder}
 			onExportFolder={handleExportFolder}
 			knowledgeOptions={notebooks.map((item) => ({ id: item.id, name: item.name }))}
-			onOpenWorkspaceKnowledge={() => {
-				void goto(resolve('/notebook?from=qa' + (explorationReturn ? '&returnTo=' + encodeURIComponent(explorationReturn) : '')));
-			}}
+			onOpenWorkspaceKnowledge={openNotes}
 			onClose={() => {
 				sidebarOpen = false;
 			}}
@@ -2653,11 +2680,12 @@
 
 			{#if explorationReturn}
 				<div class="space-context-bar">
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- explorationReturn is resolved above. -->
 					<a href={explorationReturn}>← 返回学习</a>
 					{#if exploration}
-					<span>{spaceStages[exploration.stage].label} · {exploration.topic.title}</span>
-					<span class="space-source-notice">当前使用原教学知识库，航天语料待接入。</span>
-					<a href={resolve('/space-exploration/learn/notebook')}>我的笔记本</a>
+						<span>{spaceStages[exploration.stage].label} · {exploration.topic.title}</span>
+						<span class="space-source-notice">当前使用原教学知识库，航天语料待接入。</span>
+						<a href={resolve('/space-exploration/learn/notebook')}>我的笔记本</a>
 					{/if}
 				</div>
 			{/if}
@@ -2824,6 +2852,7 @@
 								continueLabel={assistMode === 'paper' ? `继续写${paperSection}` : '继续回答'}
 								onEditMessage={editMessage}
 								onSaveToNotebook={openSaveToNotebook}
+								canSaveToNotebook={$authMode !== 'enabled' || $currentAccount?.role === 'admin'}
 								onToast={toast}
 								onRate={rateMessage}
 								onQuickAction={(content, displayContent) => {
@@ -2856,7 +2885,9 @@
 						{/if}
 
 						{#if userSettings.webSearchAlways}
-							<div class="px-4 pb-1 text-center text-[11px] text-sky-400/80">联网搜索：始终开启</div>
+							<div class="px-4 pb-1 text-center text-[11px] text-sky-400/80">
+								联网搜索：始终开启
+							</div>
 						{/if}
 
 						<div class="relative z-10 shrink-0 px-4 pt-4 pb-2">

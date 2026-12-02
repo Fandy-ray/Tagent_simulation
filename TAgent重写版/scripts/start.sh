@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # TAgent 一键启动脚本（macOS / Linux）—— 对应 Windows 的 scripts/start.ps1。
 #
-# 按顺序拉起三个服务：
+# 按顺序拉起：
 #
-#     OpenNotebook 8502 页面 / 5055 接口   笔记本（Docker Compose）
-#     basic-agent  127.0.0.1:5001          出题 / 判卷 / 检索
+#     basic-agent  127.0.0.1:5001          出题 / 判卷 / 检索（笔记本接口也在这个进程，5055）
 #     tagentnote   127.0.0.1:5173          前端（先构建，再用 Vite preview 提供生产包）
+#     笔记本页面    127.0.0.1:8502          opennotebook新版/frontend，等接口就绪后再拉
 #
-# OpenNotebook 走 ../opennotebook/docker-compose.yml，需要 Docker 引擎在跑
-# （Docker Desktop / OrbStack / colima 都行）。起不来时会说明原因并继续启动
-# 其余两个服务 —— 此时答疑只用本地教材 book1.md。
+# 不再使用原来的 Docker OpenNotebook。笔记本接口起不来时继续启动其余服务，
+# 此时答疑只用本地教材 book1.md。
 #
 # 脚本可重复执行；已有的 .env.runtime 里的密钥永远不会被改写。
 #
@@ -17,10 +16,8 @@
 #   ./scripts/start.sh                     仅本机访问
 #   ./scripts/start.sh --lan               前端监听 0.0.0.0，供局域网访问
 #   ./scripts/start.sh --skip-install      跳过 uv sync 与 npm install
-#   ./scripts/start.sh --skip-notebook     不启动 OpenNotebook
-#   ./scripts/start.sh --with-tts          连 aliyun-tts-bridge 一起起（需 DashScope Key）
+#   ./scripts/start.sh --skip-notebook     不拉笔记本管理页面（接口仍随 basic-agent 起来）
 #   ./scripts/start.sh --agent-timeout 1800 等 basic-agent 就绪的超时，默认 900
-#   ./scripts/start.sh --notebook-timeout 300 等 OpenNotebook 接口就绪的超时，默认 180
 #   ./scripts/start.sh --no-open           启动完成后不自动打开浏览器
 #   ./scripts/start.sh --dev               前端改用开发服务器（改代码时用；页面打开慢约 10 倍）
 #   ./scripts/start.sh --prepare           只装依赖、生成密钥，不启动任何服务
@@ -36,14 +33,13 @@
 #     echo "退出码 $code，继续"   ->   code?: unbound variable
 # 所以凡是「变量后面直接跟中文」的地方，一律写成 ${code}。英文标点、空格不受影响。
 
-# 不用 set -e：这个脚本要在多处"失败但继续"（比如 Docker 起不来仍然起前后端），
+# 不用 set -e：这个脚本要在多处"失败但继续"（比如笔记本页面起不来仍然起前后端），
 # 关键步骤一律显式 || die。
 set -uo pipefail
 
 LAN=0
 SKIP_INSTALL=0
 SKIP_NOTEBOOK=0
-WITH_TTS=0
 OPEN_BROWSER=1
 # 前端默认构建后用 vite preview 提供生产包；--dev 改回开发服务器
 FRONTEND_DEV=0
@@ -56,7 +52,6 @@ PYPI_MIRROR='https://mirrors.aliyun.com/pypi/simple/'
 # 超时会关掉后端，而向量缓存要建完才保存，下次又得从头建——超时设短了，慢电脑会一直起不来。
 # 后端一就绪就不再等，设长不影响平时启动。
 AGENT_TIMEOUT=900
-NOTEBOOK_TIMEOUT=180
 
 # 打印文件开头那段注释（第 2 行起，到第一个不以 # 开头的行为止）。原来写死 2–26 行，后加的 --pypi-mirror 说明没打出来。
 usage() { awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$0"; }
@@ -66,13 +61,11 @@ while [ $# -gt 0 ]; do
         -Lan|-lan|--lan)                                  LAN=1 ;;
         -SkipInstall|-skipinstall|--skip-install)         SKIP_INSTALL=1 ;;
         -SkipNotebook|-skipnotebook|--skip-notebook)      SKIP_NOTEBOOK=1 ;;
-        -WithTts|-withtts|--with-tts)                     WITH_TTS=1 ;;
         --no-open)                                        OPEN_BROWSER=0 ;;
         -Dev|-dev|--dev)                                  FRONTEND_DEV=1 ;;
         -Prepare|--prepare)                               PREPARE_ONLY=1 ;;
         --pypi-mirror)                                    shift; PYPI_MIRROR="${1:-}" ;;
         -AgentTimeout|--agent-timeout)                    shift; AGENT_TIMEOUT="${1:-900}" ;;
-        -NotebookTimeout|--notebook-timeout)              shift; NOTEBOOK_TIMEOUT="${1:-180}" ;;
         -h|-Help|--help)                                  usage; exit 0 ;;
         *) printf '未知参数: %s\n（--help 看用法）\n' "$1" >&2; exit 1 ;;
     esac
@@ -86,21 +79,18 @@ done
 # 改这里就必须同步改 vite.config.ts，否则前端所有请求 502。
 AGENT_PORT=5001
 FRONTEND_PORT=5173
-# OpenNotebook 的 REST 接口。8502 是 Streamlit 页面，拿它打 /api/* 只会拿到 HTML。
+# 笔记本接口，和 basic-agent 同一个进程。8502 是管理页面。
 NOTEBOOK_API='http://localhost:5055'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$SCRIPT_DIR")"
-# 交接包根目录：TAgent重写版 的上一级。opennotebook / tagentnote 都挂在这一层。
+# 交接包根目录：TAgent重写版 的上一级。笔记本页面和 tagentnote 都挂在这一层。
 PACK_ROOT="$(dirname "$ROOT")"
 AGENT_DIR="$ROOT/basic-agent"
 ENV_FILE="$ROOT/.env.runtime"
 RUN_DIR="$ROOT/.run"
 LOG_DIR="$ROOT/logs/runtime"
 AGENT_PY="$AGENT_DIR/.venv/bin/python"
-
-NOTEBOOK_DIR="$PACK_ROOT/opennotebook"
-NOTEBOOK_COMPOSE="$NOTEBOOK_DIR/docker-compose.yml"
 
 step() { printf '\n==> %s\n' "$1"; }
 ok()   { printf '    %s\n' "$1"; }
@@ -301,113 +291,37 @@ fi
 
 mkdir -p "$RUN_DIR" "$LOG_DIR" || die "无法创建 $RUN_DIR / ${LOG_DIR}。"
 
-# ------------------------------------------------- 1. OpenNotebook
-step 'OpenNotebook'
+# ------------------------------------------------- 1. 笔记本页面
+step '笔记本'
 
 notebook_api_up() { curl -fsS -m 5 -o /dev/null "$NOTEBOOK_API/api/notebooks" 2>/dev/null; }
 
-# docker compose（v2 插件）还是 docker-compose（v1 独立命令）
-COMPOSE_CMD=''
-detect_compose() {
-    if have docker && docker compose version >/dev/null 2>&1; then
-        COMPOSE_CMD='docker compose'
-    elif have docker-compose; then
-        COMPOSE_CMD='docker-compose'
-    fi
-    [ -n "$COMPOSE_CMD" ]
-}
-
-# CLI 装了不代表引擎在跑。别用 `docker info` 探测：Docker 29 即使连不上引擎，
-# 照样打印客户端信息并**退出码 0**。要用 version --format {{.Server.Version}}，
-# 这条拿不到服务端就返回非 0。
-docker_engine_ok() {
-    have docker || return 1
-    docker version --format '{{.Server.Version}}' >/dev/null 2>&1
-}
-
-docker_help() {
-    warn 'Docker 引擎不可用，OpenNotebook 起不来。常见原因与排查：'
-    warn '  1. Docker Desktop 没启动 —— 打开它，等菜单栏的鲸鱼图标不再闪动再重跑本脚本。'
-    warn '     命令行确认：docker ps 能通就说明引擎是好的（面板有时只是没刷新）。'
-    warn '  2. 装了 OrbStack / colima 的话，先把它启动：colima start'
-    warn '  3. 确实没装：https://www.docker.com/products/docker-desktop/ （Apple 芯片选 Apple Silicon 版）'
-    warn '  4. 首次跑还要在 Docker Desktop -> Settings -> Resources -> File Sharing'
-    warn "     里确认交接包所在目录可被共享（当前：${PACK_ROOT}）。"
-}
-
+NOTEBOOK_UI_DIR="$PACK_ROOT/opennotebook新版/frontend"
 NOTEBOOK_UP=0
-# --prepare 只做准备，容器交给服务管理器去拉
+START_NOTEBOOK_UI=0
+# 接口在 basic-agent 里。这里只决定要不要拉 8502 的管理页面。
+# --prepare 只做准备，页面交给服务管理器去拉。
 if [ "$PREPARE_ONLY" = "1" ]; then SKIP_NOTEBOOK=1; fi
-if notebook_api_up; then
-    NOTEBOOK_UP=1
-    ok "已在运行（${NOTEBOOK_API}）"
-elif [ "$SKIP_NOTEBOOK" = "1" ]; then
+if [ "$SKIP_NOTEBOOK" = "1" ]; then
     warn '按 --skip-notebook 跳过。'
-elif [ ! -f "$NOTEBOOK_COMPOSE" ]; then
-    warn "未找到 ${NOTEBOOK_COMPOSE}，跳过。请自行启动 OpenNotebook（页面 8502 / 接口 5055）。"
-elif ! docker_engine_ok; then
-    docker_help
-elif ! detect_compose; then
-    warn '有 docker 但没有 compose 子命令（也没有 docker-compose）。请升级 Docker Desktop。'
+elif notebook_api_up; then
+    NOTEBOOK_UP=1
+    if port_busy 8502; then
+        ok "笔记本接口已在运行（${NOTEBOOK_API}），页面也在 8502。"
+    elif [ -f "$NOTEBOOK_UI_DIR/package.json" ]; then
+        ok '笔记本接口已在运行。管理页面还没开，后端就绪后拉起 8502。'
+        START_NOTEBOOK_UI=1
+    else
+        warn "笔记本接口已在（${NOTEBOOK_API}），但找不到管理页面，8502 起不来。"
+    fi
+elif [ -f "$NOTEBOOK_UI_DIR/package.json" ]; then
+    ok '笔记本接口随 basic-agent 一起启动。页面在后端就绪后拉起。'
+    START_NOTEBOOK_UI=1
 else
-    # 加密密钥：compose 里读 ${OPEN_NOTEBOOK_ENCRYPTION_KEY}，
-    # 上游默认值是 change-me-to-a-secret-string，不能就这么用。
-    NOTEBOOK_ENV="$NOTEBOOK_DIR/.env"
-    if ! get_env_secret "$NOTEBOOK_ENV" 'OPEN_NOTEBOOK_ENCRYPTION_KEY' >/dev/null; then
-        UPDATES_FILE="$(mktemp)"
-        queue_update 'OPEN_NOTEBOOK_ENCRYPTION_KEY' "$(openssl rand -hex 32)"
-        apply_env_updates "$NOTEBOOK_ENV"
-        rm -f "$UPDATES_FILE"
-        chmod 600 "$NOTEBOOK_ENV" 2>/dev/null || true
-        ok '已生成 opennotebook/.env 里的加密密钥'
-    fi
-
-    # 默认不带 aliyun-tts-bridge：它要阿里云 DashScope Key（交接包里没有），
-    # 而且要现场 docker build，白等一轮。需要播客再加 --with-tts。
-    if [ "$WITH_TTS" = "1" ]; then
-        COMPOSE_SERVICES='--build'
-    else
-        COMPOSE_SERVICES='surrealdb open_notebook'
-    fi
-
-    warn '首次启动要从 Docker Hub 拉镜像（GB 级），可能要几分钟到十几分钟。'
-    warn '拉取失败请先配镜像加速，见 opennotebook/readme.md 第三步。'
-    ( cd "$NOTEBOOK_DIR" && $COMPOSE_CMD -f "$NOTEBOOK_COMPOSE" up -d $COMPOSE_SERVICES )
-    compose_code=$?
-
-    if [ "$compose_code" -ne 0 ]; then
-        warn "$COMPOSE_CMD 退出码 ${compose_code}，OpenNotebook 没能起来。"
-        if docker_engine_ok; then
-            # 引擎是通的，那就不是"Docker 没起来"，而是拉镜像失败 —— 国内直连
-            # Docker Hub 经常超时（context deadline exceeded / failed to resolve
-            # reference）。两种情况的处置办法完全不同，别把人往错误的方向指。
-            warn 'Docker 引擎本身是通的，是拉镜像那一步失败了。国内直连 Docker Hub 经常超时。'
-            warn '配一个镜像加速再重跑：Docker Desktop -> Settings -> Docker Engine，'
-            warn '在 JSON 里加 "registry-mirrors"（推荐填自己的阿里云/华为云专属地址），'
-            warn '点 Apply & restart 后再跑一次本脚本。细节见 opennotebook/readme.md 第三步。'
-            warn '另外 docker-compose.yml 里写了 pull_policy: always —— 镜像已经在本地也会'
-            warn '每次重新拉一遍；实在拉不动可以把那两行注释掉，用本地镜像起。'
-            warn '只想先把课程用起来：加 --skip-notebook 跳过笔记本，答疑走本地教材。'
-        else
-            docker_help
-        fi
-    else
-        warn "等待 OpenNotebook 接口就绪（最长 $NOTEBOOK_TIMEOUT 秒）..."
-        waited=0
-        while [ "$waited" -lt "$NOTEBOOK_TIMEOUT" ]; do
-            if notebook_api_up; then NOTEBOOK_UP=1; break; fi
-            sleep 3
-            waited=$((waited + 3))
-        done
-        if [ "$NOTEBOOK_UP" = "1" ]; then
-            ok "已就绪（页面 http://localhost:8502 / 接口 ${NOTEBOOK_API}）"
-        else
-            warn "$NOTEBOOK_TIMEOUT 秒内接口仍不可达。看日志：$COMPOSE_CMD -f \"$NOTEBOOK_COMPOSE\" logs open_notebook"
-        fi
-    fi
+    warn '未找到 opennotebook新版/frontend，跳过笔记本页面。'
 fi
 
-if [ "$NOTEBOOK_UP" != "1" ]; then
+if [ "$NOTEBOOK_UP" != "1" ] && [ "$START_NOTEBOOK_UI" != "1" ]; then
     warn '继续启动其余服务。但答疑与出题只会检索本地教材 book1.md，笔记本里的内容一条都取不到。'
 fi
 
@@ -563,8 +477,7 @@ export BASIC_AGENT_PORT="$AGENT_PORT"
 # 裸奔直连 huggingface.co 在国内基本必然超时，表现是答疑请求一直卡住不返回，
 # 日志里只有一句 unauthenticated requests 提示，完全看不出是被墙。
 # basic-agent/.env.example 里本来写了 HF_ENDPOINT，但这个脚本从不生成
-# basic-agent/.env（只生成 tagentnote/.env 和 opennotebook/.env），那行等于
-# 从没生效过 —— 所以直接放进进程环境。
+# basic-agent/.env，那行等于从没生效过 —— 所以直接放进进程环境。
 #
 # 两种情况不要碰：
 #   1. 用户自己设过 HF_ENDPOINT，尊重原值；
@@ -734,6 +647,21 @@ case $? in
         ;;
 esac
 
+if [ "$START_NOTEBOOK_UI" = "1" ]; then
+    step '等待笔记本接口'
+    waited=0
+    while [ "$waited" -lt 30 ]; do
+        if notebook_api_up; then NOTEBOOK_UP=1; break; fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    if [ "$NOTEBOOK_UP" = "1" ]; then
+        ok "接口已就绪（${NOTEBOOK_API}）"
+    else
+        warn '5055 没有起来。看 basic-agent 日志。答疑仍可用本地教材。'
+    fi
+fi
+
 # 「怎么跑.txt」让人手动开 /knowledge 看这一项，这里直接替他看了。
 step '检查知识来源'
 # 这个接口已经改成不阻塞（探活挪到后台，见 app/infra/background_probe.py），
@@ -811,6 +739,48 @@ if [ "$FRONT_RC" -ne 0 ]; then
     die "前端在 120 秒内未就绪（basic-agent 也已一并停止）。日志：$FRONT_ERR"
 fi
 ok "已就绪 (PID $FRONT_PID)"
+
+start_notebook_ui() {
+    [ "$START_NOTEBOOK_UI" = "1" ] && [ "$NOTEBOOK_UP" = "1" ] || return 0
+    step '启动笔记本页面 (127.0.0.1:8502)'
+    if port_busy 8502; then
+        warn '8502 已被占用，跳过笔记本页面。接口仍在 5055。'
+        return 0
+    fi
+    standalone="$NOTEBOOK_UI_DIR/.next/standalone/server.js"
+    if [ ! -d "$NOTEBOOK_UI_DIR/node_modules" ]; then
+        warn '安装笔记本页面依赖...'
+        if ! ( cd "$NOTEBOOK_UI_DIR" && npm install --registry=https://registry.npmmirror.com --no-audit --no-fund ); then
+            warn 'npmmirror 装失败，退回官方源再试一次...'
+            ( cd "$NOTEBOOK_UI_DIR" && npm install --no-audit --no-fund ) \
+                || { warn '笔记本页面依赖没装上，跳过页面。接口仍在 5055。'; return 0; }
+        fi
+    fi
+    if [ ! -f "$standalone" ]; then
+        warn '还没有笔记本页面的构建产物，开始构建（首次较慢，要下载字体）...'
+        if ! ( cd "$NOTEBOOK_UI_DIR" && npm run build >"$LOG_DIR/notebook-ui.build.log" 2>&1 ); then
+            show_log_tail "$LOG_DIR/notebook-ui.build.log"
+            warn "笔记本页面构建失败，接口仍在 5055。日志：$LOG_DIR/notebook-ui.build.log"
+            return 0
+        fi
+        ok '构建完成'
+    fi
+    cd "$NOTEBOOK_UI_DIR" || return 0
+    PORT=8502 API_URL='http://127.0.0.1:5055' INTERNAL_API_URL='http://127.0.0.1:5055' \
+        nohup node "$NOTEBOOK_UI_DIR/start-server.js" \
+        >"$LOG_DIR/notebook-ui.out.log" 2>"$LOG_DIR/notebook-ui.err.log" &
+    nb_pid=$!
+    disown %+ 2>/dev/null || disown 2>/dev/null || true
+    cd "$ROOT" || true
+    write_pid_file "$nb_pid" "$RUN_DIR/notebook-ui.pid"
+    if wait_health 'http://127.0.0.1:8502/' 90 "$nb_pid"; then
+        ok "笔记本页面已就绪 (PID $nb_pid)"
+    else
+        show_log_tail "$LOG_DIR/notebook-ui.err.log"
+        warn "笔记本页面没起来。接口仍在 ${NOTEBOOK_API}。日志：$LOG_DIR/notebook-ui.err.log"
+    fi
+}
+start_notebook_ui
 
 # ------------------------------------------------- 完成
 printf '\n启动完成。\n'

@@ -17,6 +17,7 @@
 	} from '$lib/data/qaFolders';
 	import { loadUserSettings } from '$lib/data/userSettings';
 	import { adminToken, clearAdminToken, restoreAdminToken } from '$lib/apis/admin';
+	import { authMode, currentAccount, logout } from '$lib/apis/auth';
 	import AdminTokenGate from '$lib/components/admin/AdminTokenGate.svelte';
 
 	let sidebarOpen = $state(true);
@@ -145,6 +146,8 @@
 	};
 
 	const tabs = [
+		{ label: '账号', href: '/admin/accounts', match: '/admin/accounts' },
+		{ label: '课程', href: '/admin/courses', match: '/admin/courses' },
 		{ label: '用户', href: '/admin/users/overview', match: '/admin/users' },
 		{ label: '分析', href: '/admin/analytics/dashboard', match: '/admin/analytics' },
 		{ label: '评估', href: '/admin/evaluations/leaderboard', match: '/admin/evaluations' },
@@ -193,7 +196,10 @@
 			onPlayground={() => goto(resolve('/playground'))}
 			onAdmin={() => goto(resolve('/admin/users/overview'))}
 			onShortcuts={() => goto(resolve('/qa?sidebar-action=shortcuts'))}
-			onSignOut={() => goto(resolve('/space-exploration'))}
+			onSignOut={async () => {
+				if ($authMode === 'enabled') await logout();
+				await goto(resolve($authMode === 'enabled' ? '/welcome' : '/space-exploration'));
+			}}
 			onCreateFolder={createFolder}
 			onUpdateFolder={updateFolder}
 			onDeleteFolder={deleteFolder}
@@ -252,7 +258,7 @@
 						{/each}
 					</div>
 				</div>
-				{#if $adminToken}
+				{#if $authMode !== 'enabled' && $adminToken}
 					<button
 						type="button"
 						class="dark:hover:bg-gray-850 shrink-0 rounded-lg px-2 py-1 text-xs text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:text-white"
@@ -264,7 +270,7 @@
 		</nav>
 
 		<div class="min-h-0 flex-1 overflow-y-auto pb-1">
-			{#if $adminToken}
+			{#if ($authMode === 'enabled' && $currentAccount?.role === 'admin') || ($authMode === 'disabled' && $adminToken)}
 				{@render children?.()}
 			{:else}
 				<AdminTokenGate />
@@ -290,11 +296,15 @@
 		--admin-field-focus: #77736c;
 	}
 
-	.admin-workspace :global(:is(.border-gray-100, .border-gray-200, .dark\:border-gray-800, .dark\:border-gray-700)) {
+	.admin-workspace
+		:global(
+			:is(.border-gray-100, .border-gray-200, .dark\:border-gray-800, .dark\:border-gray-700)
+		) {
 		border-color: var(--qa-line);
 	}
 
-	.admin-workspace :global(:is(div, section, header, footer, input, select, textarea).bg-white.dark\:bg-gray-900),
+	.admin-workspace
+		:global(:is(div, section, header, footer, input, select, textarea).bg-white.dark\:bg-gray-900),
 	.admin-workspace :global(:is(div, section, header).bg-white.dark\:bg-gray-850),
 	.admin-workspace :global(.bg-white\/95.dark\:bg-gray-900\/95) {
 		background: var(--qa-panel) !important;
@@ -320,11 +330,15 @@
 		background-color: var(--qa-raised) !important;
 	}
 
-	:global(html.light) .admin-workspace :global(:is(.text-white, .text-gray-50, .text-gray-100, .text-gray-200, .text-gray-900)) {
+	:global(html.light)
+		.admin-workspace
+		:global(:is(.text-white, .text-gray-50, .text-gray-100, .text-gray-200, .text-gray-900)) {
 		color: var(--qa-text) !important;
 	}
 
-	:global(html.light) .admin-workspace :global(:is(.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600, .text-gray-700)) {
+	:global(html.light)
+		.admin-workspace
+		:global(:is(.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600, .text-gray-700)) {
 		color: var(--qa-muted) !important;
 	}
 
@@ -333,7 +347,8 @@
 		color: var(--qa-on-active) !important;
 	}
 
-	.admin-workspace :global(:is(a, button).bg-gray-900.text-white.dark\:bg-white:hover:not(:disabled)) {
+	.admin-workspace
+		:global(:is(a, button).bg-gray-900.text-white.dark\:bg-white:hover:not(:disabled)) {
 		filter: brightness(1.12);
 	}
 
@@ -382,7 +397,20 @@
 		filter: brightness(1.12);
 	}
 
-	.admin-workspace :global(:is(input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='password'], input[type='url'], input[type='email'], select, textarea)) {
+	.admin-workspace
+		:global(
+			:is(
+				input:not([type]),
+				input[type='text'],
+				input[type='search'],
+				input[type='number'],
+				input[type='password'],
+				input[type='url'],
+				input[type='email'],
+				select,
+				textarea
+			)
+		) {
 		background: var(--admin-field-background) !important;
 		border-color: var(--qa-line);
 		color: var(--qa-text) !important;
@@ -408,7 +436,8 @@
 		opacity: 1;
 	}
 
-	.admin-workspace :global(:is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible) {
+	.admin-workspace
+		:global(:is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible) {
 		border-color: var(--admin-field-focus);
 		outline: 2px solid var(--admin-field-focus);
 		outline-offset: 1px;

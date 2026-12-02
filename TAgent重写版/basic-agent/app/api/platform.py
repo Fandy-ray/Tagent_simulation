@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, jsonify
 from app.api.security import require_admin_token
 from app.api.validators import json_body
 from app.errors.api_errors import AgentAPIError
-from app.repository.platform_edition import EDITIONS
+from app.schema.platform import EDITIONS
 
 
 public_blueprint = Blueprint("platform", __name__, url_prefix="/platform")
@@ -14,7 +14,9 @@ admin_blueprint = Blueprint("platform_admin", __name__, url_prefix="/admin/platf
 
 @public_blueprint.get("/edition")
 def get_edition():
-    return jsonify({"edition": current_app.extensions["platform_edition_repository"].get()})
+    response = jsonify({"edition": current_app.extensions["platform_edition_repository"].get()})
+    response.cache_control.no_store = True
+    return response
 
 
 @admin_blueprint.put("")
