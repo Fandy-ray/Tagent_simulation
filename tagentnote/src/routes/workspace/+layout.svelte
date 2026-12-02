@@ -193,7 +193,7 @@
 			statusEmoji={userSettings.statusEmoji}
 			statusMessage={userSettings.statusMessage}
 			activeNav="workspace"
-			onHome={() => goto(resolve('/agent-select'))}
+			onHome={() => goto(resolve('/'))}
 			onNewChat={() => goQa({ newChat: true })}
 			onSelectChat={(chatId) => {
 				activeChatId = chatId;

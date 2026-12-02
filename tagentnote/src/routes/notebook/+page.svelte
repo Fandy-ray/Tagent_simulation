@@ -71,6 +71,8 @@
 
 		if (from === 'qa') {
 			const params = new SvelteURLSearchParams();
+			const returnTo = $page.url.searchParams.get('returnTo');
+			if (returnTo) params.set('returnTo', returnTo);
 			if (model) params.set('model', model);
 			if (notebook) params.set('notebook', notebook);
 			if (chat) params.set('chat', chat);
@@ -185,7 +187,7 @@
 {:else}
 	<div class="space-theme notebook-page">
 		<header class="topbar">
-			<a class="brand" href={resolve('/space-exploration')}>
+			<a class="brand" href={resolve(returnPath)}>
 				<span class="brand-mark"><OrbitMark /></span>
 				<span>知识笔记本</span>
 			</a>

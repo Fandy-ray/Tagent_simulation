@@ -1,33 +1,54 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
 	import '../app.css';
 	import '$lib/styles/space-theme.css';
-	import { page as statePage } from '$app/state';
 	import SpaceAssistant from '$lib/components/space/SpaceAssistant.svelte';
-	import { learningContext, spaceTopics, stageKeys } from '$lib/data/spaceLearning';
+	import {
+		explorationSource,
+		learningContext,
+		spaceTopics,
+		stageKeys
+	} from '$lib/data/spaceLearning';
+	import { selfStudyAssistantSetting, spaceAssistantSetting } from '$lib/data/spacePaperSetting';
+	import { getPlatformEdition } from '$lib/apis/platform';
 
 	const context = $derived.by(() => {
-		const params = statePage.url.searchParams;
-		if (statePage.route.id === '/space-assistant') return learningContext(params);
-		if (statePage.route.id === '/qa' || statePage.route.id === '/exam')
-			return learningContext(params);
+		const params = page.url.searchParams;
+		if (page.route.id === '/space-assistant') return learningContext(params);
+		if (page.route.id === '/qa' || page.route.id === '/exam') return learningContext(params);
 		if (
-			statePage.route.id !== '/space-exploration/learn/[stage]' &&
-			statePage.route.id !== '/space-exploration/learn/[stage]/resources'
+			page.route.id !== '/space-exploration/learn/[stage]' &&
+			page.route.id !== '/space-exploration/learn/[stage]/resources'
 		)
 			return null;
-		const stage = stageKeys.find((key) => key === statePage.params.stage);
+		const stage = stageKeys.find((key) => key === page.params.stage);
 		if (!stage) return null;
 		const topic = spaceTopics[stage].find(({ id }) => id === params.get('topic'));
 		return { stage, topic, lesson: topic?.lessons.find(({ id }) => id === params.get('lesson')) };
 	});
 
+	const showAssistant = $derived.by(() => {
+		const route = page.route.id;
+		if (route === '/welcome' || route === '/agent-select') return $selfStudyAssistantSetting;
+		if ($platformEdition === 'aerospace' || route?.startsWith('/space-exploration')) {
+			return $spaceAssistantSetting;
+		}
+		if (route === '/qa' || route === '/exam' || route === '/notebook') {
+			return context || explorationSource(page.url, resolve('/space-exploration'))
+				? $spaceAssistantSetting
+				: $selfStudyAssistantSetting;
+		}
+		return true;
+	});
+
 	import { initI18n, setI18nContext } from '$lib/i18n';
 	import { loadUserSettings } from '$lib/data/userSettings';
+	import { platformEdition } from '$lib/data/platformEdition';
 	import {
 		authMode,
 		authReady,
@@ -48,16 +69,24 @@
 
 	// 断网时顶部一条提示：学生知道是网的问题，也知道已经写的东西没丢（压测 F4）
 	let online = $state(true);
+	let editionReady = $state(false);
+	const authRoutes = [
+		'/login',
+		'/register',
+		'/verify-email',
+		'/forgot-password',
+		'/reset-password'
+	];
+	const route = $derived(page.route.id ?? '');
+	const isAuthPage = $derived(authRoutes.includes(route));
+	const isAdminPage = $derived(route === '/admin' || route.startsWith('/admin/'));
 	const publicRoute = $derived(
-		$page.url.pathname === '/' ||
-			[
-				'/welcome',
-				'/login',
-				'/register',
-				'/verify-email',
-				'/forgot-password',
-				'/reset-password'
-			].includes($page.url.pathname)
+		route === '/' || route === '/welcome' || route === '/space-exploration' || isAuthPage
+	);
+	const redirectingToAerospace = $derived(
+		editionReady &&
+			$platformEdition === 'aerospace' &&
+			(route === '/welcome' || route === '/agent-select')
 	);
 	const allowed = $derived(
 		$authMode === 'disabled' ||
@@ -66,11 +95,16 @@
 
 	$effect(() => {
 		if ($authMode !== 'enabled' || !$authReady) return;
-		const path = $page.url.pathname;
 		if (!publicRoute && !$currentAccount) {
-			void goto(resolve(`/login?next=${encodeURIComponent(path + $page.url.search)}`));
-		} else if (path.startsWith('/admin') && $currentAccount?.role !== 'admin') {
+			void goto(resolve(`/login?next=${encodeURIComponent(page.url.pathname + page.url.search)}`));
+		} else if (isAdminPage && $currentAccount?.role !== 'admin') {
 			void goto(resolve('/agent-select'));
+		}
+	});
+
+	$effect(() => {
+		if (allowed && redirectingToAerospace) {
+			void goto(resolve('/space-exploration'), { replaceState: true });
 		}
 	});
 
@@ -82,11 +116,36 @@
 			event.preventDefault();
 			event.returnValue = '';
 		};
+		let syncingEdition = false;
+		const syncEdition = async () => {
+			if (syncingEdition) return;
+			syncingEdition = true;
+			try {
+				const next = await getPlatformEdition();
+				const shouldNavigate =
+					editionReady &&
+					next !== get(platformEdition) &&
+					!isAdminPage &&
+					!isAuthPage &&
+					route !== '/account';
+				if (shouldNavigate && hasPendingPersonalWrites()) return;
+				platformEdition.set(next);
+				if (shouldNavigate) void goto(resolve('/'));
+			} catch {
+				// Keep the current edition while the configuration service is unavailable.
+			} finally {
+				syncingEdition = false;
+				editionReady = true;
+			}
+		};
+		const timer = window.setInterval(() => void syncEdition(), 15000);
+		void syncEdition();
 		update();
 		window.addEventListener('online', update);
 		window.addEventListener('offline', update);
 		window.addEventListener('beforeunload', warnUnsaved);
 		return () => {
+			window.clearInterval(timer);
 			window.removeEventListener('online', update);
 			window.removeEventListener('offline', update);
 			window.removeEventListener('beforeunload', warnUnsaved);
@@ -95,7 +154,12 @@
 </script>
 
 <svelte:head>
-	<meta name="description" content="TAgent 系统建模与仿真智能教学平台" />
+	<meta
+		name="description"
+		content={$platformEdition === 'simulation'
+			? 'TAgent 系统建模与仿真智能教学平台'
+			: 'TAgent 航空航天科普教学平台'}
+	/>
 </svelte:head>
 
 {#if !online}
@@ -125,21 +189,21 @@
 	<div class="fixed inset-0 z-[99] bg-slate-950/65" aria-hidden="true"></div>
 {/if}
 
-{#if allowed}
+{#if allowed && (editionReady || isAuthPage) && !redirectingToAerospace}
 	{@render children()}
-	{#if $authMode === 'disabled' || $currentAccount}
+	{#if editionReady && showAssistant && ($authMode === 'disabled' || $currentAccount)}
 		<SpaceAssistant
 			stage={context?.stage}
 			topic={context?.topic?.title}
 			topicId={context?.topic?.id}
 			lesson={context?.lesson?.title}
 			lessonId={context?.lesson?.id}
-			preferredModel={statePage.url.searchParams.get('model') ?? undefined}
-			resourceTitle={statePage.route.id === '/space-assistant' && context
-				? (statePage.url.searchParams.get('resource')?.slice(0, 100) ?? '轨道参数与典型轨道')
+			preferredModel={page.url.searchParams.get('model') ?? undefined}
+			resourceTitle={route === '/space-assistant' && context
+				? (page.url.searchParams.get('resource')?.slice(0, 100) ?? '轨道参数与典型轨道')
 				: undefined}
-			autoOpen={statePage.route.id === '/space-assistant' &&
-				statePage.url.searchParams.get('document') !== 'usgs-1525'}
+			autoOpen={route === '/space-assistant' &&
+				page.url.searchParams.get('document') !== 'usgs-1525'}
 		/>
 	{/if}
 {:else if $authMode === 'unavailable'}
@@ -154,8 +218,12 @@
 			>
 		</div>
 	</main>
-{:else}
+{:else if !allowed}
 	<div class="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-300">
 		正在检查登录状态…
 	</div>
+{:else}
+	<p class="grid min-h-dvh place-items-center text-sm text-gray-400" role="status">
+		正在打开当前教学版本…
+	</p>
 {/if}

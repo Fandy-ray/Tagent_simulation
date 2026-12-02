@@ -10,6 +10,7 @@
 	import LessonScene from '$lib/components/space/LessonScene.svelte';
 	import { spaceScenes, type SceneKey } from '$lib/data/spaceScenes';
 	import OrbitExperiment from './OrbitExperiment.svelte';
+	import { spacePaperSetting } from '$lib/data/spacePaperSetting';
 
 	type Topic = (typeof spaceTopics)[SpaceStage][number];
 	type Lesson = Topic['lessons'][number];
@@ -173,10 +174,12 @@
 					>{/if}
 			{/if}
 			<p role="status">{feedback}</p>
+			{#if $spacePaperSetting}
 			<a
 				class="learn-button secondary"
 				href={toolHref('/qa', { mode: 'paper', paper_title: topic.title })}>打开科普小论文批改</a
 			>
+			{/if}
 		</div>
 	{:else if lesson}
 		<h2 id="mission-title">{lesson.title}</h2>

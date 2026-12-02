@@ -2,7 +2,12 @@
 	import '$lib/styles/space-theme.css';
 	import './workspace.css';
 	import CosmicLayer from '$lib/components/space/CosmicLayer.svelte';
-	import { appendLearningContext, learningContext, spaceStages } from '$lib/data/spaceLearning';
+	import {
+		appendLearningContext,
+		explorationSource,
+		learningContext,
+		spaceStages
+	} from '$lib/data/spaceLearning';
 	import { saveSpaceRecord } from '$lib/data/spaceRecords';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	type SpeechRecognitionResultLike = { [index: number]: { transcript: string } };
@@ -23,8 +28,18 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/stores';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { authMode, currentAccount, logout } from '$lib/apis/auth';
+	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
+	import {
+		selfStudyPaperSetting,
+		spacePaperSetting,
+		selfStudyQaExamSetting,
+		spaceQaExamSetting,
+		spaceAssistantSetting,
+		selfStudyAssistantSetting
+	} from '$lib/data/spacePaperSetting';
+	import { platformEdition, platformEditionInfo } from '$lib/data/platformEdition';
 
 	import {
 		generateEssayTopic,
@@ -108,7 +123,31 @@
 	} from '$lib/data/qaFolders';
 
 	let exploration = $derived(learningContext($page.url.searchParams));
+	const sourcePage = $derived(explorationSource($page.url, resolve('/space-exploration')));
+	const paperSetting = $derived(
+		$platformEdition === 'aerospace' ? spacePaperSetting : selfStudyPaperSetting
+	);
+	const showPaperAssistant = $derived(
+		platformEditionInfo[$platformEdition].paperAssistant && $paperSetting
+	);
+	const qaExamSetting = $derived(
+		$platformEdition === 'aerospace' ? spaceQaExamSetting : selfStudyQaExamSetting
+	);
+	const assistantSetting = $derived(
+		$platformEdition === 'aerospace' ? spaceAssistantSetting : selfStudyAssistantSetting
+	);
+	const platformSubjectName = $derived(
+		$platformEdition === 'simulation'
+			? appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label)
+			: $selfStudySubject.name || platformEditionInfo.aerospace.label
+	);
+	const selfStudyMaterial = $derived(
+		$platformEdition === 'simulation' && $selfStudySubject.id !== 'space'
+			? $selfStudySubject.material
+			: undefined
+	);
 	let explorationReturn = $derived.by(() => {
+		if (sourcePage) return sourcePage;
 		if (!exploration) return '';
 		const { stage, topic, lesson } = exploration;
 		return `${resolve('/space-exploration/learn/[stage]', { stage })}?topic=${topic.id}&lesson=${lesson?.id ?? 'review'}`;
@@ -157,7 +196,9 @@
 		setPaperSplit(target);
 	}
 	let assistMode = $state<AssistMode>(
-		$page.url.searchParams.get('mode') === 'paper' ? 'paper' : 'qa'
+		untrack(() =>
+			showPaperAssistant && $page.url.searchParams.get('mode') === 'paper' ? 'paper' : 'qa'
+		)
 	);
 	let temporaryChat = $state($page.url.searchParams.get('temporary-chat') === 'true');
 	let messageQueue = $state<QueuedPrompt[]>([]);
@@ -492,7 +533,11 @@
 		if (!temporaryChat) {
 			// 仅当 URL 显式带 chat= 时恢复；从智能体入口进入应是全新空对话画面
 			const urlChat = $page.url.searchParams.get('chat');
-			const requestedMode = $page.url.searchParams.has('mode') ? assistMode : null;
+			const requestedMode = !showPaperAssistant
+				? 'qa'
+				: $page.url.searchParams.has('mode')
+					? assistMode
+					: null;
 			const restoreId =
 				urlChat &&
 				stored.chats.some(
@@ -913,6 +958,7 @@
 
 	const syncUrl = () => {
 		const params = new SvelteURLSearchParams();
+		if (sourcePage) params.set('returnTo', sourcePage);
 		appendLearningContext(params, exploration);
 
 		if (selectedModelId) {
@@ -981,6 +1027,10 @@
 		}
 	};
 
+	$effect(() => {
+		if (!showPaperAssistant && assistMode === 'paper') untrack(() => setAssistMode('qa'));
+	});
+
 	// 输入框里 `#` 选知识库、`@` 选模型 —— 和顶栏那两个选择器效果一致
 	const selectKnowledgeFromInput = (id: string, name: string) => {
 		collectionId = id;
@@ -1026,11 +1076,10 @@
 		generating = false;
 		commitActive();
 		if (explorationReturn) {
-			// explorationReturn is built with resolve() above and includes the learning query.
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- validated exploration path with its learning query.
 			void goto(explorationReturn);
 		} else {
-			void goto(resolve('/agent-select'));
+			void goto(resolve(platformEditionInfo[$platformEdition].agentHome));
 		}
 	};
 
@@ -1396,6 +1445,7 @@
 		if (servedModelId) params.set('model', servedModelId);
 		const topic = exploration?.topic.title ?? collectionId;
 		if (topic) params.set('topic', topic);
+		if (explorationReturn) params.set('returnTo', explorationReturn);
 		appendLearningContext(params, exploration);
 		void goto(resolve(`/exam?${params.toString()}`));
 	};
@@ -1404,6 +1454,7 @@
 		commitActive();
 		const params = new SvelteURLSearchParams();
 		params.set('from', 'qa');
+		if (explorationReturn) params.set('returnTo', explorationReturn);
 		if (selectedModelId) params.set('model', selectedModelId);
 		if (collectionId) {
 			params.set('notebook', collectionId);
@@ -2508,6 +2559,7 @@
 	{#if sidebarOpen}
 		<MockSidebar
 			spaceBrand
+			brandName={exploration || sourcePage ? undefined : platformSubjectName}
 			{activeChatId}
 			{selectedFolderId}
 			chats={sidebarChats}
@@ -2587,13 +2639,14 @@
 				onOpenSidebar={() => {
 					sidebarOpen = true;
 				}}
-				onOpenExam={openExam}
+				onOpenExam={$qaExamSetting ? openExam : undefined}
 				onModelChange={syncUrl}
 				onCollectionChange={(id) => {
 					collectionId = id;
 					syncUrl();
 				}}
 				onAssistModeChange={setAssistMode}
+				{showPaperAssistant}
 				onToggleTemporaryChat={toggleTemporaryChat}
 				onSaveTemporaryChat={saveTemporaryChat}
 				onToggleControls={() => {
@@ -2625,13 +2678,15 @@
 				}}
 			/>
 
-			{#if exploration}
+			{#if explorationReturn}
 				<div class="space-context-bar">
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- explorationReturn is resolved above. -->
 					<a href={explorationReturn}>← 返回学习</a>
-					<span>{spaceStages[exploration.stage].label} · {exploration.topic.title}</span>
-					<span class="space-source-notice">当前使用原教学知识库，航天语料待接入。</span>
-					<a href={resolve('/space-exploration/learn/notebook')}>我的笔记本</a>
+					{#if exploration}
+						<span>{spaceStages[exploration.stage].label} · {exploration.topic.title}</span>
+						<span class="space-source-notice">当前使用原教学知识库，航天语料待接入。</span>
+						<a href={resolve('/space-exploration/learn/notebook')}>我的笔记本</a>
+					{/if}
 				</div>
 			{/if}
 
@@ -2717,6 +2772,8 @@
 							{/if}
 							<div class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto">
 								<MockPlaceholder
+									subjectName={exploration || sourcePage ? undefined : platformSubjectName}
+									material={exploration || sourcePage ? undefined : selfStudyMaterial}
 									bind:prompt
 									{generating}
 									mode={assistMode}
@@ -2902,8 +2959,12 @@
 				<SettingsModal
 					open={settingsOpen}
 					initialTab={settingsTab}
+					{paperSetting}
+					{qaExamSetting}
+					{assistantSetting}
 					userRole="admin"
 					showAdminPanel={true}
+					showPaperAssistantControl={$platformEdition === 'simulation'}
 					onClose={() => {
 						settingsOpen = false;
 					}}

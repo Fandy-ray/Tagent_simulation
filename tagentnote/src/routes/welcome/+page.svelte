@@ -1,8 +1,14 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import OrbitMark from '$lib/components/icons/OrbitMark.svelte';
 	import { onMount } from 'svelte';
 	import { authMode, currentAccount } from '$lib/apis/auth';
+	import { appliedSelfStudyName, selfStudySubject } from '$lib/data/selfStudySubject';
+	import { platformEditionInfo } from '$lib/data/platformEdition';
+	const courseName = $derived(
+		appliedSelfStudyName($selfStudySubject, platformEditionInfo.simulation.label)
+	);
 
 	let phase = $state(0); // 0=hidden, 1=badge, 2=title, 3=cta
 
@@ -26,10 +32,13 @@
 </script>
 
 <svelte:head>
-	<title>航空航天探索实验室</title>
+	<title>{courseName}</title>
 </svelte:head>
 
 <div class="wrap space-theme">
+	<a class="home-mark" href={resolve('/')} aria-label="返回课程总入口" title="返回课程总入口">
+		<OrbitMark />
+	</a>
 	<!-- animated grid canvas -->
 	<div class="grid-layer" aria-hidden="true"></div>
 
@@ -76,7 +85,7 @@
 		</div>
 
 		<h1 class="title" class:show={phase >= 2}>
-			航空航天<wbr />探索实验室
+			{courseName}
 		</h1>
 
 		<p class="subtitle" class:show={phase >= 2}>课程答疑 · 论文辅助 · 知识笔记本 · 智能测评</p>
@@ -93,10 +102,28 @@
 	</div>
 
 	<!-- corner watermark -->
-	<div class="watermark" class:show={phase >= 3}>航空航天探索实验室 v1.0</div>
+	<div class="watermark" class:show={phase >= 3}>{courseName} v1.0</div>
 </div>
 
 <style>
+	.home-mark {
+		position: absolute;
+		top: 20px;
+		left: 20px;
+		z-index: 11;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border: 1px solid var(--m3-outline-variant);
+		border-radius: 50%;
+		background: var(--m3-surface-low);
+		color: var(--space-amber);
+		font-size: 26px;
+	}
+	.home-mark:is(:hover, :focus-visible) {
+		border-color: currentColor;
+	}
 	/* 不要写 :global(body) { overflow: hidden }：页面间跳转不刷新，全局样式会留着，
 	   从这里点进去的页面（比如模型登记）就都滚不动了。铺满窗口、不滚动由这个容器自己管 */
 	.wrap {

@@ -1,8 +1,15 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { getAgentModels, streamAgentChat } from '$lib/apis/agent';
-	import { learningContextParams, spaceStages, type SpaceStage } from '$lib/data/spaceLearning';
+	import {
+		explorationSource,
+		learningContextParams,
+		spaceStages,
+		type SpaceStage
+	} from '$lib/data/spaceLearning';
 	import { saveSpaceRecord } from '$lib/data/spaceRecords';
 	import MarkdownContent from '$lib/components/chat/MarkdownContent.svelte';
 	import SatelliteFace from './SatelliteFace.svelte';
@@ -62,13 +69,19 @@
 	}
 
 	const qaHref = $derived.by(() => {
-		const base = resolve('/qa');
-		if (!stage || !topicId) {
-			return preferredModel ? `${base}?model=${encodeURIComponent(preferredModel)}` : base;
-		}
-		const params = learningContextParams(stage, topicId, lessonId);
+		const params =
+			stage && topicId
+				? learningContextParams(stage, topicId, lessonId)
+				: new SvelteURLSearchParams();
+		const root = resolve('/space-exploration');
+		const { pathname, search, hash } = page.url;
+		const source =
+			pathname === root || pathname.startsWith(root + '/')
+				? pathname + search + hash
+				: explorationSource(page.url, root);
+		if (source) params.set('returnTo', source);
 		if (preferredModel) params.set('model', preferredModel);
-		return `${base}?${params}`;
+		return resolve('/qa') + (params.size ? '?' + params : '');
 	});
 
 	async function openChat() {

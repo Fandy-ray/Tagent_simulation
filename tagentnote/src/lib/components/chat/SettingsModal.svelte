@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 
 	import DataControls from '$lib/components/chat/Settings/DataControls.svelte';
+	import SpacePaperSetting from '$lib/components/space/SpacePaperSetting.svelte';
 	import General from '$lib/components/chat/Settings/General.svelte';
 	import AppNotification from '$lib/components/icons/AppNotification.svelte';
 	import DatabaseSettings from '$lib/components/icons/DatabaseSettings.svelte';
@@ -23,9 +24,12 @@
 
 	const i18n = getI18nContext();
 
-	type TabId = 'general' | 'interface' | 'audio' | 'data_controls' | 'account';
+	type TabId = 'control' | 'general' | 'interface' | 'audio' | 'data_controls' | 'account';
 
 	type Props = {
+		paperSetting: Pick<import('svelte/store').Writable<boolean>, 'subscribe' | 'set'>;
+		qaExamSetting: Props['paperSetting'];
+		assistantSetting: Props['paperSetting'];
 		open?: boolean;
 		userRole?: string;
 		onClose?: () => void;
@@ -37,6 +41,8 @@
 		onToast?: (message: string) => void;
 		/** 当前版本暂不提供管理员面板入口。 */
 		showAdminPanel?: boolean;
+		/** 航空教学版本不提供论文辅助，因此不显示论文功能开关。 */
+		showPaperAssistantControl?: boolean;
 		/** 打开时先显示哪个标签页，默认「通用」（导航栏的「数据」按钮用它直达数据管理） */
 		initialTab?: TabId;
 	};
@@ -52,7 +58,11 @@
 		onDeleteAllChats = () => {},
 		onToast = () => {},
 		showAdminPanel = false,
-		initialTab = 'general'
+		showPaperAssistantControl = true,
+		initialTab = 'general',
+		paperSetting,
+		qaExamSetting,
+		assistantSetting
 	}: Props = $props();
 
 	let selectedTab = $state<TabId>('general');
@@ -87,6 +97,7 @@
 			title: 'Interface',
 			keywords: ['interface', 'wide', 'bubble', 'zoom', '界面', '宽屏', '气泡', '缩放']
 		},
+		{ id: 'control', title: '控制', keywords: ['显示', '论文辅助', '自主学习', '航天探索'] },
 		{ id: 'audio', title: 'Audio', keywords: ['audio', 'voice', 'stt', 'tts', '语音'] },
 		{
 			id: 'data_controls',
@@ -104,6 +115,7 @@
 
 	// Tab titles with i18n
 	const tabTitles: Record<TabId, string> = $derived({
+		control: '控制',
 		general: $i18n.t('General'),
 		interface: $i18n.t('Interface'),
 		audio: $i18n.t('音频'),
@@ -118,7 +130,7 @@
 	};
 
 	const ensureTab = async (id: TabId) => {
-		if (id === 'general' || id === 'data_controls' || lazyTabs[id]) return;
+		if (id === 'control' || id === 'general' || id === 'data_controls' || lazyTabs[id]) return;
 		const loader = tabLoaders[id];
 		if (!loader) return;
 		tabLoading = true;
@@ -283,6 +295,11 @@
 									<div class="mr-2 self-center"><SettingsAlt strokeWidth="2" /></div>
 									<div class="self-center">{tabTitles.general}</div>
 								</button>
+							{:else if tabId === 'control'}
+								<button type="button" role="tab" aria-selected={selectedTab === 'control'} class={tabClass('control')} onclick={() => void selectTab('control')}>
+									<div class="mr-2 self-center"><SettingsAlt strokeWidth="2" /></div>
+									<div class="self-center">{tabTitles.control}</div>
+								</button>
 							{:else if tabId === 'interface'}
 								<button
 									type="button"
@@ -364,6 +381,12 @@
 				>
 					{#if selectedTab === 'general'}
 						<General {settings} {saveSettings} onSave={notifySaved} />
+					{:else if selectedTab === 'control'}
+						<SpacePaperSetting rows={[
+							...(showPaperAssistantControl ? [{ label: '论文辅助', visible: $paperSetting, toggle: () => paperSetting.set(!$paperSetting) }] : []),
+							{ label: '智能测评', visible: $qaExamSetting, toggle: () => qaExamSetting.set(!$qaExamSetting) },
+							{ label: '小轨', visible: $assistantSetting, toggle: () => assistantSetting.set(!$assistantSetting) }
+						]} />
 					{:else if selectedTab === 'data_controls'}
 						<DataControls
 							onImport={onImportChats}

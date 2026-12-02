@@ -42,7 +42,7 @@
 		exploration
 			? `/space-exploration/learn/${exploration.stage}?topic=${exploration.topic.id}&lesson=review`
 			: $page.url.searchParams.get('from') === 'qa'
-				? `/qa?model=${encodeURIComponent(modelId)}`
+				? `/qa?model=${encodeURIComponent(modelId)}${$page.url.searchParams.has('returnTo') ? '&returnTo=' + encodeURIComponent($page.url.searchParams.get('returnTo') ?? '') : ''}`
 				: '/agent-select'
 	);
 

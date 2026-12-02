@@ -73,29 +73,34 @@ function explain(status: number, payload: unknown): AdminError {
 	);
 }
 
-async function adminRequest<T>(path: string, method = 'GET', token?: string): Promise<T> {
-	if (get(authMode) === 'enabled') {
+async function adminRequest<T>(
+	path: string,
+	method = 'GET',
+	token?: string,
+	body?: unknown
+): Promise<T> {
+	const accountMode = get(authMode) === 'enabled';
+	let headers: Headers;
+	if (accountMode) {
 		if (get(currentAccount)?.role !== 'admin') {
 			throw new AdminError('需要管理员账号。', 403, 'admin_required');
 		}
-		const response = await fetch(`${agentBase()}${path}`, {
-			method,
-			headers: sessionHeaders(method),
-			credentials: 'same-origin'
-		});
-		const payload = await response.json().catch(() => ({}));
-		if (!response.ok) throw explain(response.status, payload);
-		return payload as T;
+		headers = sessionHeaders(method);
+	} else {
+		const value = (token ?? get(adminToken)).trim();
+		if (!value) {
+			throw new AdminError('先输入管理口令。', 403, 'forbidden');
+		}
+		headers = new Headers({ 'X-Agent-Admin-Token': value });
 	}
-	const value = (token ?? get(adminToken)).trim();
-	if (!value) {
-		throw new AdminError('先输入管理口令。', 403, 'forbidden');
-	}
+	if (body !== undefined) headers.set('Content-Type', 'application/json');
 	let response: Response;
 	try {
 		response = await fetch(`${agentBase()}${path}`, {
 			method,
-			headers: { 'X-Agent-Admin-Token': value }
+			headers,
+			credentials: 'same-origin',
+			...(body === undefined ? {} : { body: JSON.stringify(body) })
 		});
 	} catch {
 		throw new AdminError('连不上 basic-agent，确认它已经启动。', 0);
@@ -104,7 +109,7 @@ async function adminRequest<T>(path: string, method = 'GET', token?: string): Pr
 	if (!response.ok) {
 		const error = explain(response.status, payload);
 		// 用的是记着的口令却被拒了：别停在一页报错上，回到输入口令那一页
-		if (token === undefined && response.status === 403) {
+		if (!accountMode && token === undefined && response.status === 403) {
 			adminLockReason.set(error.message);
 			clearAdminToken();
 		}
@@ -119,6 +124,14 @@ export async function verifyAdminToken(token: string): Promise<void> {
 	adminLockReason.set('');
 	adminToken.set(token.trim());
 }
+
+export const updatePlatformEdition = (edition: 'simulation' | 'aerospace') =>
+	adminRequest<{ edition: 'simulation' | 'aerospace' }>(
+		'/admin/platform-edition',
+		'PUT',
+		undefined,
+		{ edition }
+	);
 
 // ====================== 学习记录 ======================
 export type StudentSummary = {

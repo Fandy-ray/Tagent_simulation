@@ -6,7 +6,10 @@
 
 	type AssistMode = 'qa' | 'paper';
 
+	import { coursePrompts } from '$lib/data/coursePrompts';
 	type Props = {
+		subjectName?: string;
+		material?: string;
 		modelName?: string;
 		prompt?: string;
 		generating?: boolean;
@@ -42,6 +45,8 @@
 	};
 
 	let {
+		subjectName = '航天探索实验室',
+		material = '',
 		modelName = '',
 		prompt = $bindable(''),
 		generating = false,
@@ -75,6 +80,7 @@
 		onSelectModel = () => {}
 	}: Props = $props();
 
+	const course = $derived(coursePrompts(subjectName, material));
 	const chatLanding = $derived(landingPageMode === 'chat');
 
 	const selectSuggestion = (content: string) => {
@@ -119,7 +125,7 @@
 				<h1>{mode === 'qa' ? '课程答疑' : '论文助手'}</h1>
 				<p>
 					{mode === 'qa'
-						? '围绕航空航天知识提问，探索飞行原理与航天技术。'
+						? course.description
 						: '从选题到交稿，逐步完成课程论文。'}
 				</p>
 			</div>
@@ -159,6 +165,6 @@
 	</div>
 
 	{#if !chatLanding && mode === 'qa'}
-		<MockSuggestions inputValue={prompt} {mode} onSelect={selectSuggestion} />
+		<MockSuggestions qaSuggestions={course.suggestions} inputValue={prompt} {mode} onSelect={selectSuggestion} />
 	{/if}
 </div>

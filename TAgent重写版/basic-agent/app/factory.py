@@ -9,8 +9,9 @@ from flask import Flask, g, request
 
 from app.api import register_blueprints
 from app.api.error_handler import register_error_handlers
-from app.config import AgentConfig, AuthConfig, running_under_pytest
+from app.config import AgentConfig, AuthConfig, default_data_dir, running_under_pytest
 from app.container import build_registry, build_services
+from app.repository.platform_edition import PlatformEditionRepository
 
 
 def create_app(config: dict | None = None, *, registry=None, services=None) -> Flask:
@@ -137,6 +138,10 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
 
     app.extensions["settings"] = settings
     app.extensions["model_provider_registry"] = registry or build_registry(settings)
+    edition_path = app.config.get(
+        "PLATFORM_EDITION_PATH", default_data_dir() / "platform-edition.json"
+    )
+    app.extensions["platform_edition_repository"] = PlatformEditionRepository(edition_path)
     # TESTING 时跳过预热：加载嵌入模型并建 FAISS 索引要几十秒。
     # 也不建学习记录库：单测不该往真实的数据目录里写东西（要测它就自己注入一个）。
     testing = app.config.get("TESTING", False)
@@ -174,8 +179,8 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
         }:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Headers"] = (
-                "Content-Type, X-Tagent-Client-Id, X-Tagent-Client-Name, X-Tagent-No-Record, "
-                "X-Tagent-CSRF, X-Tagent-Course-Id, X-Tagent-Account-Id"
+                "Content-Type, X-Agent-Admin-Token, X-Tagent-Client-Id, X-Tagent-Client-Name, "
+                "X-Tagent-No-Record, X-Tagent-CSRF, X-Tagent-Course-Id, X-Tagent-Account-Id"
             )
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
         return response

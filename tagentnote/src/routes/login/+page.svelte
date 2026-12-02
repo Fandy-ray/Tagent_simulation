@@ -40,7 +40,7 @@
 		onsubmit={submit}
 		class="w-full max-w-md rounded-2xl border border-white/15 bg-slate-900 p-8 shadow-xl"
 	>
-		<a href={resolve('/welcome')} class="text-sm text-blue-300">← 返回首页</a>
+		<a href={resolve('/')} class="text-sm text-blue-300">← 返回首页</a>
 		<h1 class="mt-5 text-2xl font-semibold">登录 TAgent</h1>
 		<p class="mt-2 text-sm text-slate-300">用自己的账号保存课程学习记录，并在其他设备继续使用。</p>
 		<label class="mt-7 block text-sm" for="login-identifier">邮箱</label>

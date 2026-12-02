@@ -23,6 +23,7 @@
 
 	type Props = {
 		spaceBrand?: boolean;
+		brandName?: string;
 		activeChatId?: string | null;
 		selectedFolderId?: string | null;
 		chats?: ChatSummary[];
@@ -61,6 +62,7 @@
 
 	let {
 		spaceBrand = false,
+		brandName,
 		activeChatId = null,
 		selectedFolderId = null,
 		chats = [],
@@ -296,7 +298,7 @@
 			class="min-w-0 flex-1 truncate px-1 text-left text-xs font-medium text-white"
 			onclick={onHome}
 		>
-			{spaceBrand ? '航天探索实验室' : '系统建模与仿真智能体'}
+			{brandName || (spaceBrand ? '航天探索实验室' : '系统建模与仿真智能体')}
 		</button>
 
 		<button

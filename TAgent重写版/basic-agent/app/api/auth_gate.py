@@ -12,6 +12,7 @@ from app.infra.notebook_identity import NotebookIdentity, bind_notebook_identity
 
 PUBLIC_PATHS = {
     "/health",
+    "/platform/edition",
     "/auth/status",
     "/auth/register",
     "/auth/verify-email",

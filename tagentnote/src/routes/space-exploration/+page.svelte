@@ -2,6 +2,7 @@
 	import CosmicLayer from '$lib/components/space/CosmicLayer.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { currentAccount } from '$lib/apis/auth';
 
 	let activeLesson = $state<string | null>(null);
 	let launchSpeed = $state(72);
@@ -66,7 +67,7 @@
 <div class="space-page">
 	<CosmicLayer />
 	<header class="topbar">
-		<a class="brand" href="#top" aria-label="航天探索实验室首页">
+		<a class="brand" href={resolve('/')} aria-label="返回课程总入口" title="返回课程总入口">
 			<span class="brand-mark" aria-hidden="true">
 				<svg viewBox="0 0 32 32" fill="none"
 					><path
@@ -367,9 +368,17 @@
 	</main>
 
 	<footer class="footer">
-		<span>航天探索实验室</span><span>学习场景构想 · 课程内容以项目规划为准</span><span
-			>EARTH · ORBIT · DISCOVERY</span
-		>
+		<span>航天探索实验室</span><span>学习场景构想 · 课程内容以项目规划为准</span>
+		{#if $currentAccount}
+			<nav class="account-links" aria-label="账号导航">
+				<a href={resolve('/account')}>我的账号</a>
+				{#if $currentAccount.role === 'admin'}
+					<a href={resolve('/admin/platform')}>管理后台</a>
+				{/if}
+			</nav>
+		{:else}
+			<span>EARTH · ORBIT · DISCOVERY</span>
+		{/if}
 	</footer>
 </div>
 
@@ -1078,6 +1087,17 @@
 		color: var(--m3-outline);
 		font-size: 10px;
 		letter-spacing: 0.04em;
+	}
+	.account-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+		font-size: 12px;
+		color: var(--m3-on-surface-variant);
+		white-space: nowrap;
+	}
+	.account-links a:hover {
+		text-decoration: underline;
 	}
 	.dialog-scrim {
 		position: fixed;
