@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# TAgent - 一键启动（macOS：在访达里双击本文件即可运行）。
+# TAgent 教学平台一键启动（macOS：在访达里双击本文件即可运行）。
 #
 #   basic-agent   127.0.0.1:5001
-#   tagentnote    127.0.0.1:5173   <- 浏览器开这个
+#   frontend      127.0.0.1:5173   <- 浏览器开这个
 #
-# OpenNotebook（页面 8502 / 接口 5055）由本脚本用 Docker 一起拉起；
-# Docker 没在跑时会说明原因并继续启动另外两个 —— 那种情况下答疑只用本地教材。
+# basic-agent 同时提供笔记本接口（5055）。接口就绪后会启动 Lite 笔记本页面（8502）。
 #
 # 首次运行会装 Python 与 Node 依赖，比较慢，属正常。
 #
@@ -14,26 +13,19 @@
 #     chmod +x start.command stop.command
 # 若提示「无法打开，因为它来自身份不明的开发者」：右键 -> 打开 -> 打开。
 #
-# 放在交接包根目录或 TAgent重写版 目录里都能用 —— 两个位置都会去找 scripts/start.sh。
+# 放在项目根目录或 backend 目录里都能用。
 # 命令行参数原样透传，例如：./start.command --lan --skip-notebook
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-SH=""
-if [ -f "$HERE/scripts/start.sh" ]; then
+SH="$HERE/backend/scripts/start.sh"
+if [ ! -f "$SH" ]; then
     SH="$HERE/scripts/start.sh"
-else
-    for d in "$HERE"/*/; do
-        if [ -f "$d/scripts/start.sh" ]; then
-            SH="$d/scripts/start.sh"
-            break
-        fi
-    done
 fi
 
-if [ -z "$SH" ]; then
-    printf '[错误] 在 %s 下找不到 scripts/start.sh。\n' "$HERE"
-    printf '请把本文件放在交接包根目录，或放在 scripts 文件夹的上一级。\n\n'
+if [ ! -f "$SH" ]; then
+    printf '[错误] 在 %s 下找不到 backend/scripts/start.sh 或 scripts/start.sh。\n' "$HERE"
+    printf '请把本文件放在项目根目录或 backend 目录。\n\n'
     printf '按回车键关闭本窗口...'
     read -r _
     exit 1

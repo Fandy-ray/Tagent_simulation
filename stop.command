@@ -1,31 +1,23 @@
 #!/usr/bin/env bash
-# TAgent - 停止服务（macOS：在访达里双击本文件即可运行）。
+# 停止 TAgent 教学平台（macOS：在访达里双击本文件即可运行）。
 #
-# 停 basic-agent (5001)、tagentnote (5173)，以及启动脚本拉起的
-# OpenNotebook 容器（笔记数据保留）。
-# 只想停前后端、容器继续跑：./stop.command --keep-notebook
+# 停 basic-agent (5001)、frontend (5173)，以及启动脚本拉起的 Lite 笔记本页面 (8502)。
+# 只停主前后端，保留 Lite 笔记本页面：./stop.command --keep-notebook
 #
 # 双击没反应？先 chmod +x stop.command，详见 start.command 里的说明。
 #
-# 放在交接包根目录或 TAgent重写版 目录里都能用。
+# 放在项目根目录或 backend 目录里都能用。
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-SH=""
-if [ -f "$HERE/scripts/stop.sh" ]; then
+SH="$HERE/backend/scripts/stop.sh"
+if [ ! -f "$SH" ]; then
     SH="$HERE/scripts/stop.sh"
-else
-    for d in "$HERE"/*/; do
-        if [ -f "$d/scripts/stop.sh" ]; then
-            SH="$d/scripts/stop.sh"
-            break
-        fi
-    done
 fi
 
-if [ -z "$SH" ]; then
-    printf '[错误] 在 %s 下找不到 scripts/stop.sh。\n' "$HERE"
-    printf '请把本文件放在交接包根目录，或放在 scripts 文件夹的上一级。\n\n'
+if [ ! -f "$SH" ]; then
+    printf '[错误] 在 %s 下找不到 backend/scripts/stop.sh 或 scripts/stop.sh。\n' "$HERE"
+    printf '请把本文件放在项目根目录或 backend 目录。\n\n'
     printf '按回车键关闭本窗口...'
     read -r _
     exit 1

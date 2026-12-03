@@ -5,7 +5,7 @@
 # 换成实际值，复制过去，再 systemctl daemon-reload。
 [Unit]
 Description=TAgent basic-agent (RAG / 出卷判卷)
-Documentation=file://@TAGENT_ROOT@/deploy/linux/README.md
+Documentation=file://@TAGENT_ROOT@/knowlegebase/deployment/linux.md
 After=network-online.target
 Wants=network-online.target
 # 挂了自动拉起，但别无限重启刷屏：300 秒内起 5 次还不行就停下等人来看。
@@ -18,7 +18,7 @@ StartLimitBurst=5
 Type=simple
 User=@RUN_USER@
 Group=@RUN_GROUP@
-WorkingDirectory=@TAGENT_ROOT@/TAgent重写版/basic-agent
+WorkingDirectory=@TAGENT_ROOT@/backend/basic-agent
 
 # 端口写死在这里而不是只靠 .env.runtime：
 # main.py 用 python-dotenv 读 ../.env.runtime，而 dotenv 不覆盖已存在的环境变量，
@@ -31,7 +31,7 @@ Environment=USE_WAITRESS=1
 # 首次启动要下嵌入模型；国内机器可解开这行走镜像
 #Environment=HF_ENDPOINT=https://hf-mirror.com
 
-ExecStart="@TAGENT_ROOT@/TAgent重写版/basic-agent/.venv/bin/python" main.py
+ExecStart="@TAGENT_ROOT@/backend/basic-agent/.venv/bin/python" main.py
 
 # 挂了就拉起来，但别无限重启刷屏：5 分钟内起 5 次还不行就停下等人来看
 Restart=on-failure
@@ -52,7 +52,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=false
-ReadWritePaths="-@TAGENT_ROOT@/TAgent重写版/basic-agent" "-@TAGENT_ROOT@/TAgent重写版/logs"
+ReadWritePaths="-@TAGENT_ROOT@/backend/basic-agent" "-@TAGENT_ROOT@/backend/logs"
 
 [Install]
 WantedBy=multi-user.target

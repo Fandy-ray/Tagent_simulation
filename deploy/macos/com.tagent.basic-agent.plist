@@ -13,12 +13,12 @@
 
     <key>ProgramArguments</key>
     <array>
-        <string>@TAGENT_ROOT@/TAgent重写版/basic-agent/.venv/bin/python</string>
+        <string>@TAGENT_ROOT@/backend/basic-agent/.venv/bin/python</string>
         <string>main.py</string>
     </array>
 
     <key>WorkingDirectory</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/basic-agent</string>
+    <string>@TAGENT_ROOT@/backend/basic-agent</string>
 
     <!--
       main.py 自己会用 python-dotenv 读 ../.env.runtime，所以密钥不用写进
@@ -54,9 +54,9 @@
     <integer>10</integer>
 
     <key>StandardOutPath</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/logs/runtime/basic-agent.out.log</string>
+    <string>@TAGENT_ROOT@/backend/logs/runtime/basic-agent.out.log</string>
     <key>StandardErrorPath</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/logs/runtime/basic-agent.err.log</string>
+    <string>@TAGENT_ROOT@/backend/logs/runtime/basic-agent.err.log</string>
 
     <key>ProcessType</key>
     <string>Interactive</string>

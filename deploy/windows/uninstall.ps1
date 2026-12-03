@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    卸载 TAgent 的计划任务（Windows）。
+    卸载 TAgent 教学平台的计划任务（Windows）。
 .DESCRIPTION
     删掉 TAgent-Start 与 TAgent-Watchdog 两个任务，并停掉正在跑的服务。
     不碰代码、依赖、.env.runtime 密钥和笔记数据。
@@ -10,7 +10,7 @@
 .PARAMETER KeepServices
     只删任务，让当前正在跑的服务继续跑到关机为止。
 .PARAMETER KeepNotebook
-    停服务时不停 OpenNotebook 容器。
+    停服务时保留 Lite 笔记本页面进程。
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +24,7 @@ $TaskPath  = '\TAgent\'
 $TaskNames = @('TAgent-Watchdog', 'TAgent-Start')   # 看门狗排在前面，先删它
 $Here      = $PSScriptRoot
 $PackRoot  = Split-Path -Parent (Split-Path -Parent $Here)
-$StopPs1   = Join-Path $PackRoot 'TAgent重写版\scripts\stop.ps1'
+$StopPs1   = Join-Path $PackRoot 'backend\scripts\stop.ps1'
 
 function Write-Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Write-Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
@@ -67,4 +67,4 @@ if ($KeepServices) {
 }
 
 Write-Host "`n卸载完成。代码、依赖、.env.runtime 密钥、笔记数据都原样保留。" -ForegroundColor Green
-Write-Host "想手动跑：双击交接包根目录的 start.bat`n"
+Write-Host "想手动跑：双击项目根目录的 start.bat`n"

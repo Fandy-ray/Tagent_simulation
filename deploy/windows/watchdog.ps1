@@ -14,7 +14,7 @@
 .PARAMETER Lan
     重启时让前端监听 0.0.0.0（要和 install.ps1 装的时候保持一致）。
 .PARAMETER NoNotebook
-    重启时不拉 OpenNotebook 容器。
+    重启时跳过 Lite 笔记本页面。
 .PARAMETER Force
     不做健康检查，直接重启一遍。
 #>
@@ -29,8 +29,8 @@ $ErrorActionPreference = 'Stop'
 
 $Here     = $PSScriptRoot
 $PackRoot = Split-Path -Parent (Split-Path -Parent $Here)
-$ScriptDir = Join-Path $PackRoot 'TAgent重写版\scripts'
-$LogDir   = Join-Path $PackRoot 'TAgent重写版\logs\runtime'
+$ScriptDir = Join-Path $PackRoot 'backend\scripts'
+$LogDir   = Join-Path $PackRoot 'backend\logs\runtime'
 $LogFile  = Join-Path $LogDir 'watchdog.log'
 
 if (-not (Test-Path $LogDir)) {
