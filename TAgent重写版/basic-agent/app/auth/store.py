@@ -32,7 +32,10 @@ class IdentityStore:
         if db is None:
             db = Surreal(self.url)
             try:
-                db.connect()
+                # The SDK 2.x WebSocket client connects in its constructor.
+                connect = getattr(db, "connect", None)
+                if callable(connect):
+                    connect()
                 if not self.url.startswith("mem://"):
                     db.signin({
                         "username": self.username,

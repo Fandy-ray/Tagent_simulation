@@ -583,6 +583,8 @@ class AuthConfig:
     notebook_lifecycle_url: str
     notebook_lifecycle_key: str
     cookie_secure: bool
+    session_cookie_name: str
+    allow_insecure_http: bool
     registration_open: bool
     mail_mode: str
     smtp_host: str
@@ -606,6 +608,8 @@ class AuthConfig:
             notebook_lifecycle_url=os.getenv("TAGENT_NOTEBOOK_LIFECYCLE_URL", "").rstrip("/"),
             notebook_lifecycle_key=os.getenv("TAGENT_NOTEBOOK_LIFECYCLE_KEY", ""),
             cookie_secure=os.getenv("TAGENT_AUTH_COOKIE_SECURE", "1") != "0",
+            session_cookie_name=os.getenv("TAGENT_SESSION_COOKIE_NAME", ""),
+            allow_insecure_http=os.getenv("TAGENT_ALLOW_INSECURE_HTTP") == "1",
             registration_open=os.getenv("TAGENT_REGISTRATION_OPEN", "0") == "1",
             mail_mode=os.getenv("TAGENT_MAIL_MODE", "disabled"),
             smtp_host=os.getenv("TAGENT_SMTP_HOST", ""),

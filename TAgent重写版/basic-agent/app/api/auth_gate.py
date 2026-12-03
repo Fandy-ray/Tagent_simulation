@@ -69,6 +69,7 @@ def enforce_identity() -> None:
     g.auth_session = session
     g.account = session.account
     g.notebook_identity_token = bind_notebook_identity(NotebookIdentity(
+        cookie_name=current_app.config["AUTH_COOKIE_NAME"],
         cookie=token,
         account_id=session.account["uid"],
         csrf=session.csrf,

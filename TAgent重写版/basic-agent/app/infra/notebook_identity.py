@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class NotebookIdentity:
+    cookie_name: str
     cookie: str
     account_id: str
     csrf: str

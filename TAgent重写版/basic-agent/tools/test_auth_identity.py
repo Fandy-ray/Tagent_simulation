@@ -15,6 +15,28 @@ from app.errors.api_errors import AgentAPIError
 from tools.init_auth_db import SCHEMA
 
 
+def test_websocket_identity_store_accepts_an_already_connected_client(monkeypatch):
+    class ConnectedClient:
+        def signin(self, _credentials):
+            pass
+
+        def use(self, namespace, database):
+            assert (namespace, database) == ("tagent_test", "app")
+
+        def query(self, _statement, _variables):
+            return [{"uid": "student"}]
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("app.auth.store.Surreal", lambda _url: ConnectedClient())
+    store = IdentityStore("ws://127.0.0.1:8000/rpc", "tagent_test", "app", "test", "test")
+    try:
+        assert store.first("SELECT uid FROM auth_accounts") == {"uid": "student"}
+    finally:
+        store.close()
+
+
 @pytest.fixture
 def identity():
     store = IdentityStore("mem://", "tagent_test", "app", "", "")
