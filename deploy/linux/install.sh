@@ -13,7 +13,7 @@
 #
 # 用法（需要 root 写 /etc/systemd/system）：
 #   sudo ./install.sh                     仅本机访问（127.0.0.1）
-#   sudo ./install.sh --lan               监听 0.0.0.0，供局域网访问
+#   sudo ./install.sh --lan               前端监听 0.0.0.0，供局域网访问
 #   sudo ./install.sh --user tagent       指定跑服务的用户（默认调用 sudo 的那个人）
 #   sudo ./install.sh --no-notebook       不装 OpenNotebook 单元
 #   sudo ./install.sh --skip-prepare      跳过第 2 步（依赖已经装好了）

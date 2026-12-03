@@ -47,7 +47,7 @@ sudo ./install.sh --lan
 
 | 参数 | 说明 |
 |---|---|
-| `--lan` | 监听 `0.0.0.0`，供局域网访问 |
+| `--lan` | 前端监听 `0.0.0.0`，供局域网访问；后端监听 `127.0.0.1` |
 | `--user <名字>` | 指定跑服务的用户，默认是调用 `sudo` 的那个人 |
 | `--no-notebook` | 不装 OpenNotebook 单元 |
 | `--skip-prepare` | 跳过依赖安装（确认装好了才用） |
@@ -129,5 +129,5 @@ sudo ./uninstall.sh --keep-notebook  # 容器继续跑
 |---|---|
 | `@TAGENT_ROOT@` | 交接包根目录绝对路径 |
 | `@RUN_USER@` / `@RUN_GROUP@` | 跑服务的用户 / 组 |
-| `@BIND_HOST@` | `127.0.0.1` 或 `0.0.0.0` |
+| `@BIND_HOST@` | 前端监听地址，`127.0.0.1` 或 `0.0.0.0` |
 | `@NODE_BIN@` / `@DOCKER_BIN@` | node / docker 的绝对路径（systemd 不认 PATH） |

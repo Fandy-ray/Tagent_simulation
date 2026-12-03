@@ -21,6 +21,7 @@ def status():
     enabled = bool(current_app.config.get("AUTH_ENABLED"))
     return jsonify({
         "enabled": enabled,
+        "allow_insecure_http": enabled and current_app.config["AUTH_ALLOW_INSECURE_HTTP"],
         "registration_open": _service().registration_is_open() if enabled else False,
         "registration_method": "email",
         "email_verification_required": bool(_service().mailer.can_send) if enabled else False,

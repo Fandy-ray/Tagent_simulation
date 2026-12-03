@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from urllib.parse import urlsplit
 
 from flask import Flask, g, request
@@ -27,13 +26,14 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
         AUTH_PUBLIC_ORIGIN=auth_settings.public_origin,
         AUTH_NOTEBOOK_ORIGIN=auth_settings.notebook_origin,
         AUTH_COOKIE_SECURE=auth_settings.cookie_secure,
+        AUTH_ALLOW_INSECURE_HTTP=auth_settings.allow_insecure_http,
     )
     if config:
         app.config.update(config)
     if app.config["AUTH_ENABLED"]:
         # 个人文档允许 5 MiB 明文；加密和 JSON 请求包装需要额外余量。
         app.config["MAX_CONTENT_LENGTH"] = max(app.config["MAX_CONTENT_LENGTH"], 8 * 1024 * 1024)
-    app.config["AUTH_COOKIE_NAME"] = os.getenv("TAGENT_SESSION_COOKIE_NAME") or (
+    app.config["AUTH_COOKIE_NAME"] = auth_settings.session_cookie_name or (
         "__Host-tagent_session" if app.config["AUTH_COOKIE_SECURE"] else "tagent_session_dev"
     )
     app.json.ensure_ascii = False
@@ -49,8 +49,8 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
         if not app.config.get("TESTING") and settings.host not in {"127.0.0.1", "::1"}:
             raise ValueError("TAgent login requires a loopback backend bind address")
         origin = app.config["AUTH_PUBLIC_ORIGIN"]
-        # 部署补丁 0002：默认仍强制 HTTPS；仅当显式设置 TAGENT_ALLOW_INSECURE_HTTP=1 时放行 http。
-        allow_insecure = os.getenv("TAGENT_ALLOW_INSECURE_HTTP") == "1"
+        # 仅当显式开启 HTTP 兼容模式时放宽本地部署要求。
+        allow_insecure = app.config["AUTH_ALLOW_INSECURE_HTTP"]
         allowed_schemes = ("https://", "http://") if allow_insecure else ("https://",)
         if not origin or (not app.config.get("TESTING") and not origin.startswith(allowed_schemes)):
             raise ValueError("TAgent login requires a configured HTTPS public origin")

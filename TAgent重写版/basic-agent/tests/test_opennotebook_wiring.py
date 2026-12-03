@@ -106,7 +106,10 @@ def test_opennotebook_retrieve_and_chunks():
     assert any("到达率" in text for text, _ in kb.sample_exam_pieces("排队"))
 
 
-def test_account_mode_forwards_only_current_verified_session_and_does_not_cache():
+@pytest.mark.parametrize("cookie_name", [
+    "__Host-tagent_session", "tagent_session_dev", "custom_session",
+])
+def test_account_mode_forwards_only_current_verified_session_and_does_not_cache(cookie_name):
     calls = []
 
     class RecordingClient:
@@ -123,6 +126,7 @@ def test_account_mode_forwards_only_current_verified_session_and_does_not_cache(
 
     for name in ("account-a", "account-b"):
         token = bind_notebook_identity(NotebookIdentity(
+            cookie_name=cookie_name,
             cookie=name, account_id=name, csrf=f"csrf-{name}",
             public_origin="https://tagent.example.org",
         ))
@@ -135,16 +139,16 @@ def test_account_mode_forwards_only_current_verified_session_and_does_not_cache(
             reset_notebook_identity(token)
     assert kb._chunks is None
     assert calls[0][2] == {
-        "Cookie": "__Host-tagent_session=account-a",
+        "Cookie": f"{cookie_name}=account-a",
         "X-Tagent-Account-Id": "account-a",
         "Origin": "https://tagent.example.org",
         "X-Tagent-CSRF": "csrf-account-a",
     }
     assert calls[1][2] == {
-        "Cookie": "__Host-tagent_session=account-a",
+        "Cookie": f"{cookie_name}=account-a",
         "X-Tagent-Account-Id": "account-a",
     }
-    assert calls[2][2]["Cookie"] == "__Host-tagent_session=account-b"
+    assert calls[2][2]["Cookie"] == f"{cookie_name}=account-b"
     assert "legacy-shared-password" not in str(calls)
 
 
@@ -399,6 +403,7 @@ def test_account_mode_rejects_foreign_notebook_before_search_or_document_reads()
         base_url="http://127.0.0.1:5055", client=client, account_mode=True
     )
     token = bind_notebook_identity(NotebookIdentity(
+        cookie_name="__Host-tagent_session",
         cookie="student-session", account_id="student", csrf="csrf",
         public_origin="https://tagent.example.org",
     ))

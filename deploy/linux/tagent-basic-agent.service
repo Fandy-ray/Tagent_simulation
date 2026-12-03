@@ -1,7 +1,7 @@
 # TAgent basic-agent —— 检索 / 答疑 / 出卷判卷（127.0.0.1:5001）
 #
 # 占位符由 ../linux/install.sh 替换后装到 /etc/systemd/system/。
-# 想手改也行：把 @TAGENT_ROOT@ / @RUN_USER@ / @RUN_GROUP@ / @BIND_HOST@
+# 想手改也行：把 @TAGENT_ROOT@ / @RUN_USER@ / @RUN_GROUP@
 # 换成实际值，复制过去，再 systemctl daemon-reload。
 [Unit]
 Description=TAgent basic-agent (RAG / 出卷判卷)
@@ -23,7 +23,8 @@ WorkingDirectory=@TAGENT_ROOT@/TAgent重写版/basic-agent
 # 端口写死在这里而不是只靠 .env.runtime：
 # main.py 用 python-dotenv 读 ../.env.runtime，而 dotenv 不覆盖已存在的环境变量，
 # 所以这两行是最终裁决 —— 前端的 /agent-api 代理写死了 5001，两边必须一致。
-Environment=BASIC_AGENT_HOST=@BIND_HOST@
+# 浏览器通过前端代理访问后端；账号模式要求后端仅监听本机。
+Environment=BASIC_AGENT_HOST=127.0.0.1
 Environment=BASIC_AGENT_PORT=5001
 # 用 waitress 而不是 Flask 自带的开发服务器
 Environment=USE_WAITRESS=1
