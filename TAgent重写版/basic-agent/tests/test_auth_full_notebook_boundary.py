@@ -130,7 +130,9 @@ def test_account_http_requires_opt_in_and_uses_its_session_cookie(monkeypatch, c
         "AUTH_PUBLIC_ORIGIN": "http://localhost:5173",
         "AUTH_NOTEBOOK_ORIGIN": "http://localhost:8502",
         "AUTH_COOKIE_SECURE": False,
-        "AUTH_SERVICE": object(),
+        "AUTH_SERVICE": SimpleNamespace(
+            registration_is_open=lambda: False, mailer=SimpleNamespace(can_send=False)
+        ),
         "PERSONAL_SERVICE": object(),
         "NOTEBOOK_LIFECYCLE": object(),
     }
@@ -140,3 +142,6 @@ def test_account_http_requires_opt_in_and_uses_its_session_cookie(monkeypatch, c
     monkeypatch.setenv("TAGENT_ALLOW_INSECURE_HTTP", "1")
     app = factory.create_app(config=config, registry=object(), services=SimpleNamespace(store=object()))
     assert app.config["AUTH_COOKIE_NAME"] == expected
+    status = app.test_client().get("/auth/status")
+    assert status.status_code == 200
+    assert status.get_json()["allow_insecure_http"] is True

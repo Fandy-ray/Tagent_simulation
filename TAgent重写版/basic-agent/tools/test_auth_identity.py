@@ -1,11 +1,14 @@
-"""真实 SurrealDB 内存引擎验证账号与密文，不依赖现网服务。"""
+"""使用真实 SurrealDB SDK 验证数据库连接、账号与密文，不依赖现网服务。"""
 
 from __future__ import annotations
 
+from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from cryptography.fernet import Fernet
+from surrealdb.data.cbor import decode, encode
+from websockets.sync.server import serve
 
 from app.auth.mail import MemoryMailer
 from app.auth.personal import PersonalService
@@ -15,24 +18,52 @@ from app.errors.api_errors import AgentAPIError
 from tools.init_auth_db import SCHEMA
 
 
-def test_websocket_identity_store_accepts_an_already_connected_client(monkeypatch):
-    class ConnectedClient:
-        def signin(self, _credentials):
-            pass
+def test_websocket_identity_store_signs_in_and_queries_with_locked_sdk():
+    statement = "SELECT uid FROM auth_accounts WHERE uid = $uid"
+    requests = []
+    results = {
+        "signin": "test-token",
+        "use": None,
+        "query": [{"status": "OK", "time": "1ms", "result": [{"uid": "student"}]}],
+    }
 
-        def use(self, namespace, database):
-            assert (namespace, database) == ("tagent_test", "app")
+    def rpc(connection):
+        assert connection.request.path == "/rpc"
+        assert connection.subprotocol == "cbor"
+        for payload in connection:
+            message = decode(payload)
+            method = message["method"]
+            requests.append((method, message["params"]))
+            connection.send(encode({"id": message["id"], "result": results[method]}))
 
-        def query(self, _statement, _variables):
-            return [{"uid": "student"}]
+    with serve(rpc, "127.0.0.1", 0, subprotocols=["cbor"]) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        port = server.socket.getsockname()[1]
+        store = IdentityStore(f"ws://127.0.0.1:{port}/rpc", "tagent_test", "app", "test", "test")
+        try:
+            assert store.first(statement, {"uid": "student"}) == {"uid": "student"}
+        finally:
+            store.close()
+            server.shutdown()
+            thread.join(timeout=5)
 
-        def close(self):
-            pass
+    assert requests == [
+        ("signin", [{"user": "test", "pass": "test", "ns": "tagent_test", "db": "app"}]),
+        ("use", ["tagent_test", "app"]),
+        ("query", [statement, {"uid": "student"}]),
+    ]
 
-    monkeypatch.setattr("app.auth.store.Surreal", lambda _url: ConnectedClient())
-    store = IdentityStore("ws://127.0.0.1:8000/rpc", "tagent_test", "app", "test", "test")
+
+def test_http_identity_store_preserves_connection_failure(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise ConnectionError("Database unavailable")
+
+    monkeypatch.setattr("requests.post", unavailable)
+    store = IdentityStore("http://127.0.0.1:8000/rpc", "tagent_test", "app", "test", "test")
     try:
-        assert store.first("SELECT uid FROM auth_accounts") == {"uid": "student"}
+        with pytest.raises(ConnectionError, match="Database unavailable"):
+            store.first("SELECT uid FROM auth_accounts")
     finally:
         store.close()
 

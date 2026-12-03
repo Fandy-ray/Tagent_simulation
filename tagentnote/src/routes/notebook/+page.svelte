@@ -5,7 +5,8 @@
 	import { page } from '$app/stores';
 	import { env } from '$env/dynamic/public';
 	import { onMount } from 'svelte';
-	import { authMode } from '$lib/apis/auth';
+	import { allowInsecureHttp, authMode } from '$lib/apis/auth';
+	import { validateAccountNotebookUrl } from '$lib/utils/accountNotebookUrl';
 	import { SvelteURL, SvelteURLSearchParams } from 'svelte/reactivity';
 
 	import { listNotebookKnowledge, listNotebooks } from '$lib/apis/opennotebook';
@@ -25,16 +26,9 @@
 	};
 
 	const openNotebookUrl = normalizeNotebookUrl(env.PUBLIC_OPENNOTEBOOK_URL || DEFAULT_NOTEBOOK_URL);
-	const accountNotebookUrl = $derived.by(() => {
-		if ($authMode !== 'enabled') return openNotebookUrl;
-		if (typeof window === 'undefined') return '';
-		try {
-			const url = new URL(openNotebookUrl, window.location.origin);
-			return url.protocol === 'https:' && url.hostname === window.location.hostname ? url.href : '';
-		} catch {
-			return '';
-		}
-	});
+	const accountNotebookUrl = $derived(
+		validateAccountNotebookUrl(openNotebookUrl, $page.url, $allowInsecureHttp)
+	);
 
 	let iframeKey = $state(0);
 	let status = $state<'checking' | 'ready' | 'offline'>('checking');
@@ -167,7 +161,7 @@
 				<p class="mt-3 text-sm text-gray-300">
 					使用当前账号进入完整笔记工作空间。已有的共享笔记仅管理员可见。
 				</p>
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- accountNotebookUrl is a validated external HTTPS origin. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- accountNotebookUrl is a validated external URL. -->
 				<a
 					href={accountNotebookUrl}
 					class="mt-6 inline-block rounded-lg bg-blue-500 px-4 py-2 font-medium text-white"
@@ -176,7 +170,9 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{:else}
 				<p class="mt-3 text-sm text-amber-200">
-					笔记本地址必须是与本站同一主机的 HTTPS 地址，请联系管理员配置。
+					{$allowInsecureHttp && $page.url.protocol === 'http:'
+						? '笔记本地址必须与本站使用同一主机，请联系管理员配置。'
+						: '笔记本地址必须是与本站同一主机的 HTTPS 地址，请联系管理员配置。'}
 				</p>
 			{/if}
 			<a href={resolve(returnPath)} class="mt-5 block text-sm text-gray-300 underline"

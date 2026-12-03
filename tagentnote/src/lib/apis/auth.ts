@@ -25,6 +25,7 @@ export type Course = {
 };
 
 export const authMode = writable<'loading' | 'enabled' | 'disabled' | 'unavailable'>('loading');
+export const allowInsecureHttp = writable(false);
 export const currentAccount = writable<Account | null>(null);
 export const availableCourses = writable<Course[]>([]);
 export const currentCourseId = writable('general');
@@ -447,10 +448,12 @@ export async function initializeAuth(): Promise<void> {
 		try {
 			const status = await json<{
 				enabled: boolean;
+				allow_insecure_http?: boolean;
 				registration_open: boolean;
 				email_verification_required: boolean;
 				password_reset_available: boolean;
 			}>('/auth/status');
+			allowInsecureHttp.set(status.enabled && status.allow_insecure_http === true);
 			registrationOpen.set(status.registration_open);
 			emailVerificationRequired.set(Boolean(status.email_verification_required));
 			passwordResetAvailable.set(Boolean(status.password_reset_available));
@@ -472,6 +475,7 @@ export async function initializeAuth(): Promise<void> {
 			}
 			authReady.set(true);
 		} catch {
+			allowInsecureHttp.set(false);
 			authMode.set('unavailable');
 			authReady.set(false);
 		} finally {

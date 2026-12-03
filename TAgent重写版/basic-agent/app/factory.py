@@ -26,6 +26,7 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
         AUTH_PUBLIC_ORIGIN=auth_settings.public_origin,
         AUTH_NOTEBOOK_ORIGIN=auth_settings.notebook_origin,
         AUTH_COOKIE_SECURE=auth_settings.cookie_secure,
+        AUTH_ALLOW_INSECURE_HTTP=auth_settings.allow_insecure_http,
     )
     if config:
         app.config.update(config)
@@ -49,7 +50,7 @@ def create_app(config: dict | None = None, *, registry=None, services=None) -> F
             raise ValueError("TAgent login requires a loopback backend bind address")
         origin = app.config["AUTH_PUBLIC_ORIGIN"]
         # 仅当显式开启 HTTP 兼容模式时放宽本地部署要求。
-        allow_insecure = auth_settings.allow_insecure_http
+        allow_insecure = app.config["AUTH_ALLOW_INSECURE_HTTP"]
         allowed_schemes = ("https://", "http://") if allow_insecure else ("https://",)
         if not origin or (not app.config.get("TESTING") and not origin.startswith(allowed_schemes)):
             raise ValueError("TAgent login requires a configured HTTPS public origin")

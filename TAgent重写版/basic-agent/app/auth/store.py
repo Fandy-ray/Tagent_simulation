@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import threading
+from contextlib import ExitStack, suppress
 from typing import Any
 
 from surrealdb import Surreal
@@ -24,32 +25,33 @@ class IdentityStore:
         self.username = username
         self.password = password
         self._local = threading.local()
-        self._connections: list[Any] = []
+        self._connections: set[ExitStack] = set()
         self._lock = threading.Lock()
 
     def _db(self):
-        db = getattr(self._local, "db", None)
-        if db is None:
-            db = Surreal(self.url)
-            try:
-                # The SDK 2.x WebSocket client connects in its constructor.
-                connect = getattr(db, "connect", None)
-                if callable(connect):
-                    connect()
-                if not self.url.startswith("mem://"):
-                    db.signin({
-                        "username": self.username,
-                        "password": self.password,
-                        "namespace": self.namespace,
-                        "database": self.database,
-                    })
-                db.use(self.namespace, self.database)
-            except Exception:
-                db.close()
-                raise
-            self._local.db = db
-            with self._lock:
-                self._connections.append(db)
+        connection = getattr(self._local, "connection", None)
+        if connection is not None:
+            return connection[0]
+
+        context = ExitStack()
+        try:
+            # SDK 2.x exposes different connection methods per transport. All support a context manager.
+            db = context.enter_context(Surreal(self.url))
+            if not self.url.startswith("mem://"):
+                db.signin({
+                    "username": self.username,
+                    "password": self.password,
+                    "namespace": self.namespace,
+                    "database": self.database,
+                })
+            db.use(self.namespace, self.database)
+        except Exception:
+            with suppress(Exception):
+                context.close()
+            raise
+        self._local.connection = (db, context)
+        with self._lock:
+            self._connections.add(context)
         return db
 
     def query(self, statement: str, variables: dict[str, Any] | None = None):
@@ -57,12 +59,14 @@ class IdentityStore:
         try:
             return self._db().query(statement, variables or {})
         except Exception:
-            db = getattr(self._local, "db", None)
-            if db is not None:
-                try:
-                    db.close()
-                finally:
-                    self._local.db = None
+            connection = getattr(self._local, "connection", None)
+            if connection is not None:
+                _, context = connection
+                self._local.connection = None
+                with self._lock:
+                    self._connections.discard(context)
+                with suppress(Exception):
+                    context.close()
             raise
 
     def first(self, statement: str, variables: dict[str, Any] | None = None):
@@ -73,9 +77,8 @@ class IdentityStore:
 
     def close(self) -> None:
         with self._lock:
-            connections, self._connections = self._connections, []
-        for db in connections:
-            try:
-                db.close()
-            except Exception:
-                pass
+            connections, self._connections = self._connections, set()
+        self._local.connection = None
+        for context in connections:
+            with suppress(Exception):
+                context.close()
