@@ -20,11 +20,11 @@
 
 ## 应用内教学资料
 
-这些文件由界面或后端直接加载，下面的入口用于查找实际资源和调用位置。
+下面列出应用使用的资料与教材配套文件，入口用于查找实际资源和调用位置。
 
 | 资料 | 文件 | 调用位置 |
 | --- | --- | --- |
-| RAG 教材 | [Markdown](../../backend/basic-agent/book1.md)、[文本](../../backend/basic-agent/book1.txt) | [默认知识库配置](../../backend/basic-agent/app/config.py) |
+| RAG 教材 | [book1.md](../../backend/basic-agent/book1.md)（运行时加载）；[book1.txt](../../backend/basic-agent/book1.txt)（配套文本，默认配置不加载） | [默认知识库配置](../../backend/basic-agent/app/config.py) |
 | 论文篇目清单 | [manifest.json](../../backend/basic-agent/references/manifest.json) | [参考文献维护](../backend/references.md) |
 | 论文助手范文 | [排队论与银行窗口](../../frontend/src/lib/samples/01-排队论与银行窗口.txt) | [范文加载器](../../frontend/src/lib/data/samples.ts) |
 | 航天学习参考资料 | [USGS Circular 1525](../../frontend/static/resources/usgs-circular-1525.pdf) | [学习助手页面](../../frontend/src/routes/space-assistant/+page.svelte) |

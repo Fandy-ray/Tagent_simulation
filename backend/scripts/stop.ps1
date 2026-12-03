@@ -29,8 +29,8 @@ function Write-Warn2($Message){ Write-Host "    $Message" -ForegroundColor Yello
     调用外部命令，丢掉输出，只要退出码。
 .DESCRIPTION
     PowerShell 5.1 下，对原生命令做 stderr 重定向（2>&1 / *>）会把每一行 stderr
-    包成 ErrorRecord；本脚本又是 $ErrorActionPreference = 'Stop'，于是 docker、
-    taskkill 只要往 stderr 写一个字（哪怕退出码是 0）整个脚本就直接中断。
+    包成 ErrorRecord；本脚本又是 $ErrorActionPreference = 'Stop'，于是
+    taskkill 等命令只要往 stderr 写一个字（哪怕退出码是 0）整个脚本就直接中断。
     所以这里临时把 ErrorActionPreference 降成 Continue，再取 $LASTEXITCODE。
 #>
 function Invoke-Native([string]$File, [string[]]$Arguments) {

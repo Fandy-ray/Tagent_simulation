@@ -33,7 +33,7 @@ interface AskState {
 }
 
 // Idle watchdog for the SSE stream: if no bytes arrive for this long, treat the
-// connection as dangling (e.g. a Docker/standalone proxy that doesn't propagate
+// connection as dangling (e.g. a reverse proxy that doesn't propagate
 // the "done" signal), abort the socket and end the loading state.
 //
 // This is an *idle* timeout — it is re-armed on every received chunk — not a

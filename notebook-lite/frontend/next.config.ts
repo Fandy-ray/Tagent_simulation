@@ -9,7 +9,7 @@ const allowedDevOrigins = process.env.NEXT_ALLOWED_DEV_ORIGINS
   : undefined;
 
 const nextConfig: NextConfig = {
-  // Enable standalone output for optimized Docker deployment
+  // Build a standalone server for npm start.
   output: "standalone",
 
   // 显式指定追踪根目录：不写的话 Next 会往上层目录找锁文件来猜（本机家目录里恰好有一个，
@@ -21,18 +21,13 @@ const nextConfig: NextConfig = {
   // Experimental features
   // Type assertion needed: proxyClientMaxBodySize is valid in Next.js 15 but types lag behind
   experimental: {
-    // Increase proxy body size limit for file uploads (default is 10MB)
-    // This allows larger files to be uploaded through the /api/* rewrite proxy to FastAPI
+    // Allow larger uploads through the /api/* rewrite to basic-agent.
     proxyClientMaxBodySize: '100mb',
   } as NextConfig['experimental'],
 
-  // API Rewrites: Proxy /api/* requests to FastAPI backend
-  // This simplifies reverse proxy configuration - users only need to proxy to port 8502
-  // Next.js handles internal routing to the API backend on port 5055
+  // Serve the browser's API requests through the same Next.js origin as the UI.
   async rewrites() {
-    // INTERNAL_API_URL: Where Next.js server-side should proxy API requests
-    // Default: http://localhost:5055 (single-container deployment)
-    // Override for multi-container: INTERNAL_API_URL=http://api-service:5055
+    // Read the backend address when building the rewrite rules.
     const internalApiUrl = process.env.INTERNAL_API_URL || 'http://localhost:5055'
 
     console.log(`[Next.js Rewrites] Proxying /api/* to ${internalApiUrl}/api/*`)

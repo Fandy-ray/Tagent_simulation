@@ -39,7 +39,7 @@ def _serve_notebook_api() -> None:
             log.info("笔记本接口 http://127.0.0.1:%s", port)
             serve(app, host="127.0.0.1", port=port, threads=notebook.settings.threads)
         except Exception:
-            log.exception("笔记本接口 %s 没能监听（多半是旧的 Docker 还占着这个端口）", port)
+            log.exception("笔记本接口 %s 没能监听，请检查端口占用和进程日志", port)
 
     threading.Thread(target=run, name="notebook-api", daemon=True).start()
 

@@ -6,7 +6,8 @@
 服务器：Ubuntu 22.04 / x86_64 / 32 核 / 62G 内存
 账号：`hmzhang`，**无 sudo**，所有东西都装在 `/home/hmzhang` 下。
 
-下文命令使用当前仓库目录布局。更新旧部署时，需一并更新服务器上的 `run-server.sh` 等自定义脚本中的前后端路径。
+本文保留 2026-11-04 的部署现场，包括当时使用的 udocker 容器；当前版本的本地启动与常驻安装流程已使用原生进程，操作以[部署指南](README.md)为准。
+下文维护命令使用当前仓库目录布局。维护旧部署时，需一并更新服务器上的 `run-server.sh` 等自定义脚本中的前后端路径。
 
 ## 一、访问入口
 
@@ -88,13 +89,28 @@ tail -f ~/tagent/logs/surreal.log
 # 换 DeepSeek Key（不用重启，保存后下一次请求生效；也可以直接开 5173/models 用管理 token 改）
 vi ~/tagent/backend/basic-agent/config/model_providers.json
 
-# 更新代码（在本机项目根目录执行，排除依赖与数据）
-rsync -a -e ssh --exclude '.git/' --exclude 'node_modules/' --exclude '.svelte-kit/' \
-  --exclude '.venv/' --exclude '__pycache__/' --exclude '.run/' --exclude 'logs/' \
-  --exclude 'surreal_data/' --exclude '.DS_Store' \
-  ./ hmzhang@116.56.143.182:/home/hmzhang/tagent/
-# 然后重启前端后端（start.sh 会重新构建前端）
 ```
+
+更新这套旧部署时，先将待发布的改动提交到 Git，再从本机项目根目录执行下列命令。发布源只包含 `HEAD` 中的受版本控制文件，避免把本机 `.env.runtime`、`model_providers.json`、前端 `.env`、数据库、上传文件和依赖传到服务器。服务器上的私有配置与自定义脚本保留。
+
+下面默认只预览。核对传输清单后，移除 `rsync` 行中的 `--dry-run`，重新执行整段代码才会实际同步。
+
+```bash
+(
+  set -eu
+  release_dir="$(mktemp -d)"
+  trap 'rm -rf "$release_dir"' EXIT
+  git archive --format=tar --output="$release_dir/source.tar" HEAD
+  mkdir "$release_dir/source"
+  tar -xf "$release_dir/source.tar" -C "$release_dir/source"
+
+  # 不同步源端权限和属主，不删除目的端文件。
+  rsync -ai --dry-run --no-perms --no-owner --no-group -e ssh \
+    "$release_dir/source/" hmzhang@116.56.143.182:/home/hmzhang/tagent/
+)
+```
+
+同步后重启前后端，`start.sh` 会重新构建前端。未提交的修改、忽略文件和未跟踪文件不会进入此次发布；首次部署的私有配置应在服务器单独准备。
 
 ## 六、开机自启与守护（crontab）
 

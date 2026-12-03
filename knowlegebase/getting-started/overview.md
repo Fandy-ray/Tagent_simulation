@@ -28,7 +28,7 @@
 
 ### 1. 准备运行环境
 
-安装 uv 和满足启动脚本要求的 Node.js（推荐 22 LTS）。本地笔记本界面由 Next.js 提供，
+安装 uv 和 Node.js 20.19+（20.x）、22.13+（22.x）或 24+（推荐 22 LTS 最新版）。本地笔记本界面由 Next.js 提供，
 数据保存在集成到 basic-agent 的 Flask / SQLite 服务中。组件说明见 [Notebook Lite 说明](../notebook/overview.md)。
 
 ### 2. 双击 `start.bat`（macOS 双击 `start.command`）
@@ -132,7 +132,7 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:5001/admin/model-providers' -Method Pos
 
 Notebook Lite 使用 basic-agent 提供的模型，配置项见 [Notebook Lite 说明](../notebook/overview.md)。
 
-以下步骤适用于独立部署的完整版 OpenNotebook。
+以下步骤适用于在同一主机上以原生进程运行的完整版 OpenNotebook。账号模式的部署、前端入口和隔离要求见[账号上线核对](../accounts/release-checklist.md)。
 
 登记过一次之后，OpenNotebook 不用再单独填 DeepSeek Key —— 让它走 basic-agent 的**透传通道**即可。
 
@@ -140,7 +140,7 @@ Notebook Lite 使用 basic-agent 提供的模型，配置项见 [Notebook Lite �
 
 | 字段 | 值 |
 |---|---|
-| Base URL | `http://host.docker.internal:5001/v1/raw` |
+| Base URL | `http://127.0.0.1:5001/v1/raw` |
 | Model | `deepseek`（你注册时的 `served_model_id`） |
 | API Key | 随便填，比如 `local`（这条通道不校验，真 Key 在 basic-agent 那边） |
 
@@ -187,8 +187,7 @@ ollama pull mxbai-embed-large
 ```
 
 然后在 OpenNotebook 里 Models → Add Configuration → Ollama，
-Base URL 填 `http://host.docker.internal:11434`
-（**不是** `localhost:11434` —— 容器里的 localhost 是容器自己）。
+Base URL 填 `http://127.0.0.1:11434`（Ollama 与 OpenNotebook API 在同一主机运行时）。
 
 **B. 阿里云百炼（不用装东西）** —— 它的 `text-embedding-v3` 走 OpenAI 兼容接口。
 在 OpenNotebook 里选 OpenAI Compatible，Base URL 填
@@ -205,7 +204,7 @@ API Key 填你的 DashScope Key。如果你本来就要配播客 TTS，这条更
     另有两样和章节无关：**「让助手出题」**按笔记本材料出一道小论文题，一键设为本次题目；
     **「交稿批改」**把输入框里的整篇正文交给后端，三个维度（切题与内容 / 论证与结构 / 语言与规范）打分，
     挑出最值得改和最值得夸的几句用朱笔画线加旁批，结果以一张批改过的卷子出现在对话里，刷新后仍在。
-- **笔记本** `/notebook` — iframe 嵌入 OpenNotebook，带连接检测与失败提示。
+- **笔记本** `/notebook` — 匿名模式通过 iframe 嵌入 Notebook Lite，带连接检测与失败提示；账号模式提供同一主机的完整版 OpenNotebook 页面入口。
 - **测评** `/exam` — 进来先选模式，两种都按选中的笔记本/来源出题：
   - **闪卡模式**：填空 + 选择两类混着来，6~12 张（分片并发生成，撞题的会去重掉）。
     填空可翻面自评也可打字作答，选择点一下就判——**判定全在浏览器本地比对，
@@ -217,7 +216,12 @@ API Key 填你的 DashScope Key。如果你本来就要配播客 TTS，这条更
   两者出卷耗时取决于你接的模型，这里不写死秒数（在 DeepSeek 上两者都是十秒上下）。
   真正的区别是上面加粗的那两点：闪卡判定不花时间，整卷判卷要再等一轮。
 
-会话历史存在浏览器本地（localStorage），换浏览器或清缓存就没了——后端还没有会话存储接口。
+会话历史按运行模式保存：
+
+- **匿名模式**：答疑历史保存在当前浏览器的 `localStorage`，刷新后仍在，清除站点数据会删除，换浏览器不会自动同步。共用电脑时应清理自己的历史。
+- **账号模式**：浏览器使用 `sessionStorage` 缓存当前账号、当前课程的数据与未同步草稿，答疑历史通过个人数据 API 加密保存到后端。同步成功后，可在其他设备登录同一账号、进入同一课程读取；退出前应确认已同步，失败或冲突时按页面提示重试或导出草稿。清除浏览器缓存不会删除已经同步的服务端历史。
+
+保存逻辑见[会话存储](../../frontend/src/lib/data/qaConversations.ts)、[个人数据同步客户端](../../frontend/src/lib/apis/auth.ts)和[后端加密存储](../../backend/basic-agent/app/auth/personal.py)。
 
 ### 合并说明（2026-09-25）
 
@@ -237,7 +241,7 @@ API Key 填你的 DashScope Key。如果你本来就要配播客 TTS，这条更
 ## 环境要求
 
 - Python 3.12（`uv` 会自动装，无需预装）
-- 满足启动脚本要求的 Node.js（推荐 22 LTS）、npm
+- Node.js 20.19+（20.x）、22.13+（22.x）或 24+（推荐 22 LTS 最新版）、npm
 - uv：Windows `python -m pip install uv`；macOS `brew install uv`
   （没有 Homebrew 就 `curl -LsSf https://astral.sh/uv/install.sh | sh`，装完新开一个终端）
 - 首次初始化约 2 GiB 可用空间
@@ -313,7 +317,7 @@ npm run build && npm run preview -- --port 5173 --strictPort   # 演示 / 日常
 还会整页刷新一次。`/agent-api` 代理两种模式都有——`vite preview` 默认沿用 `vite.config.ts` 里 `server.proxy` 那份。
 只有直接把 `build` 出来的文件扔给别的静态服务器（nginx 等）时才没有这个代理，那就要在那边自己配。
 
-后端端口必须是 **5001**——`frontend/vite.config.ts` 的代理写死了 `http://127.0.0.1:5001`。改一边就得改另一边。
+后端端口默认 **5001**。手动更换端口时，同时给前端进程设置 `AGENT_API_TARGET=http://127.0.0.1:<新端口>` 后重启；笔记本 API 的目标地址由 `OPENNOTEBOOK_API_TARGET` 设置。两个变量均由 `frontend/vite.config.ts` 从进程环境读取。
 
 ## 部署成常驻服务（开机自启）
 
@@ -359,8 +363,8 @@ npm run build
 |---|---|
 | 前端顶栏是「选择模型」 | 还没登记模型，见上面第 3 步 |
 | 出题、批改报「模型的输出被截断了」，或「试一下」说 token 都用在了思考上 | 模型先思考再回答，思考占满了输出额度。在 `/models` 给它加「关闭思考」的附加参数，见第 3 步 |
-| Windows 上每次启动都是开发服务器、页面打开很慢 | 旧版 `start.ps1` 把构建成功误判成失败（没取进程句柄，退出码读成空值），已修。仍然这样就看 `logs\runtime\tagentnote.build*.log` |
-| Windows 上 `logs\runtime\basic-agent.*.log` 里中文是乱码 | 旧版没让 Python 用 UTF-8 写重定向的日志，中文 Windows 默认写成 GBK。现在启动脚本启动后端时设 `PYTHONUTF8=1`；旧日志用 GBK 打开，在 PowerShell 里看新日志用 `Get-Content -Encoding UTF8` |
+| Windows 上每次启动都是开发服务器、页面打开很慢 | 旧版 `start.ps1` 把构建成功误判成失败（没取进程句柄，退出码读成空值），已修。仍然这样就看 `backend\logs\runtime\tagentnote.build*.log` |
+| Windows 上 `backend\logs\runtime\basic-agent.*.log` 里中文是乱码 | 旧版没让 Python 用 UTF-8 写重定向的日志，中文 Windows 默认写成 GBK。现在启动脚本启动后端时设 `PYTHONUTF8=1`；旧日志用 GBK 打开，在 PowerShell 里看新日志用 `Get-Content -Encoding UTF8` |
 | Windows 上 `npm run lint` 报两百多个文件格式不对 | 旧版本检出时把前端文件转成了 CRLF，prettier 要 LF。现在 `frontend/.gitattributes` 规定按 LF 检出，新克隆的不会有；已有的检出拉代码后在 `frontend` 目录下先跑 `npx prettier --write .`，再跑 `git add --renormalize .`（只刷新 Git 记下的文件信息，不改内容；不跑的话 `git status` 会显示两百多个文件「已修改」）。有没提交的改动先提交 |
 | 很多人同时用时提问半天不出字，或交稿提示「请稍后再试」 | 后端同时处理的请求数（`WAITRESS_THREADS`，默认 100）和同时批改 / 出卷的份数（`EXAM_MAX_CONCURRENT_LLM`，默认 5，每份同时调 3 次模型）都有上限，超出的排队；批改、出卷最多 8 人排队、最多排 30 秒，排不上或等不到就提示稍后再试。人更多就在 `backend/.env.runtime` 里调大，重启后端生效。压测数据见 [第七轮升级记录](../history/upgrades/round-07.md)「压测」 |
 | 页面请求全 502 | basic-agent 没起来，或端口不是 5001 |
@@ -396,8 +400,8 @@ API Key 在磁盘上**没有加密**（见上），所以 `model_providers.json`
 
 ## 已知缺口
 
-- 会话历史不落盘。
-- API Key 明文落盘，没有加密（见「安全」一节）。
+- 匿名答疑历史仅保存在当前浏览器，跨浏览器、跨设备使用需启用账号模式并完成同步。
+- 共享模型登记文件 `model_providers.json` 中的 API Key 明文落盘，没有加密（见「安全」一节）。
 - [历史记录](../history/README.md) 收录 Open WebUI 时期的架构说明。
 
 ## 许可证

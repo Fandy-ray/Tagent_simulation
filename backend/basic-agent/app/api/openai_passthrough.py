@@ -7,9 +7,8 @@
     /v1/raw/models        -> 本模块，同一份模型清单
     /v1/raw/chat/completions -> 原样转发给上游
 
-OpenNotebook 的 "OpenAI Compatible" provider 填 base_url 为
-http://host.docker.internal:5001/v1/raw 即可（Docker Desktop 会把它 NAT 到
-宿主的 127.0.0.1，所以 basic-agent 不必改成监听 0.0.0.0）。
+在同一主机运行的 OpenNotebook，其 "OpenAI Compatible" provider 填 base_url 为
+http://127.0.0.1:5001/v1/raw 即可，basic-agent 保持监听本机地址。
 
 **不经前端端口开放。** 这条通道什么都不加、原样转发，模型、提示词、max_tokens
 全由调用方定——谁能调它，谁就能拿登记的 Key 当一个通用的大模型接口用。

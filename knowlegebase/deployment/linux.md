@@ -46,7 +46,6 @@ sudo ./install.sh --lan
 |---|---|
 | `--lan` | 前端监听 `0.0.0.0`，供局域网访问；后端监听 `127.0.0.1` |
 | `--user <名字>` | 指定跑服务的用户，默认是调用 `sudo` 的那个人 |
-| `--no-notebook` | 不注册旧版 OpenNotebook 容器单元 |
 | `--skip-prepare` | 跳过依赖安装（确认装好了才用） |
 | `--dry-run` | 只打印会生成的单元内容，不写任何文件 |
 
@@ -59,7 +58,9 @@ sudo ./install.sh --lan
 > 再手动执行 `start.sh` 就会 Permission denied。所以 `install.sh` 默认用
 > `$SUDO_USER` 的身份装依赖、也用它跑服务。
 
-Lite 的笔记本接口随 basic-agent 启动，默认监听 5055。通过一键脚本启动时，页面从 `notebook-lite/frontend/` 拉起。使用 systemd 时，可以按 [OpenNotebook Lite 说明](../notebook/overview.md) 中的前端步骤另行启动 8502 页面。已有旧版 Docker 部署可提供 `opennotebook/docker-compose.yml`，安装器在该文件和 Docker Compose 均可用时注册 `tagent-notebook.service`。
+匿名模式下，Notebook Lite 接口随 basic-agent 启动，默认监听 5055。systemd 安装器只管理教学前后端，8502 页面可按[笔记本前端步骤](../notebook/overview.md#跑起来)另行启动。
+
+从旧部署切换时，先按[旧版笔记本迁移检查](legacy-notebook-migration.md)停止旧服务、备份数据并确认 5055 / 8502 端口已释放。重新安装时，脚本会停止、禁用并移除旧的 `tagent-notebook.service`。清理失败时保留旧单元供排查，笔记数据保留。
 
 ## 三、验证
 
@@ -102,10 +103,9 @@ sudo systemctl start tagent-basic-agent
 ```bash
 sudo ./uninstall.sh                  # 停止 + 禁用 + 删除单元
 sudo ./uninstall.sh --stop-only      # 只停，保留开机自启配置
-sudo ./uninstall.sh --keep-notebook  # 容器继续跑
 ```
 
-代码、依赖、密钥、笔记数据都不动。
+如果仍有旧的 `tagent-notebook.service`，也会一并处理。卸载保留代码、依赖、密钥和笔记数据。
 
 ## 六、常见问题
 
@@ -114,10 +114,9 @@ sudo ./uninstall.sh --keep-notebook  # 容器继续跑
 | `Failed to start ... status=203/EXEC` | `ExecStart` 的路径不对。多半是依赖没装（`.venv` 不存在），去掉 `--skip-prepare` 重装 |
 | `status=1/FAILURE`，日志里 `Address already in use` | 5001/5173 被别的进程占着。`ss -ltnp \| grep -E '5001\|5173'` 看是谁 |
 | 服务起来了但页面 502 | 后端没就绪。`journalctl -u tagent-basic-agent -n 50`；首次要下嵌入模型，慢是正常的 |
-| `notebook_reachable` 一直 false | 8502 是页面端口，5055 是笔记本接口。使用 Lite 时查看 `journalctl -u tagent-basic-agent`；使用旧版容器时查看 `journalctl -u tagent-notebook` |
+| `notebook_reachable` 一直 false | 8502 是页面端口，5055 是 Notebook Lite 接口。查看 `journalctl -u tagent-basic-agent` 确认接口状态 |
 | 改了 `.env.runtime` 不生效 | 单元里的 `Environment=BASIC_AGENT_PORT=5001` 优先级更高（python-dotenv 不覆盖已存在的环境变量），这是故意的 |
 | 局域网访问不了 | 除了 `--lan`，还要放行防火墙：`sudo ufw allow 5173/tcp` |
-| 机器重启后容器没回来 | `sudo systemctl enable docker`，容器自身的 `restart: always` 才有意义 |
 
 ## 七、单元文件说明
 
@@ -129,4 +128,4 @@ sudo ./uninstall.sh --keep-notebook  # 容器继续跑
 | `@TAGENT_ROOT@` | 项目根目录绝对路径 |
 | `@RUN_USER@` / `@RUN_GROUP@` | 跑服务的用户 / 组 |
 | `@BIND_HOST@` | 前端监听地址，`127.0.0.1` 或 `0.0.0.0` |
-| `@NODE_BIN@` / `@DOCKER_BIN@` | node / docker 的绝对路径（systemd 不认 PATH） |
+| `@NODE_BIN@` | Node.js 的绝对路径 |

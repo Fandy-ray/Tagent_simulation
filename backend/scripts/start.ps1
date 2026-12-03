@@ -9,7 +9,7 @@
         frontend    127.0.0.1:5173          前端（先构建，再用 Vite preview 提供生产包）
         Lite 笔记本页面    127.0.0.1:8502          notebook-lite\frontend，等接口就绪后再拉
 
-    不再使用原来的 Docker OpenNotebook。笔记本接口起不来时继续启动其余服务，
+    各组件均使用本机进程。笔记本接口起不来时继续启动其余服务，
     此时答疑只用本地教材。
 
     脚本可重复执行；已有的 .env.runtime 里的密钥永远不会被改写。
@@ -81,8 +81,8 @@ function Stop-WithError($Message) {
     调用外部命令，丢掉输出，只要退出码。
 .DESCRIPTION
     PowerShell 5.1 下，对原生命令做 stderr 重定向（2>&1 / *>）会把每一行 stderr
-    包成 ErrorRecord；本脚本又是 $ErrorActionPreference = 'Stop'，于是 docker、
-    taskkill 只要往 stderr 写一个字（哪怕退出码是 0）整个脚本就直接中断。
+    包成 ErrorRecord；本脚本又是 $ErrorActionPreference = 'Stop'，于是
+    taskkill 等命令只要往 stderr 写一个字（哪怕退出码是 0）整个脚本就直接中断。
     所以这里临时把 ErrorActionPreference 降成 Continue，再取 $LASTEXITCODE。
 #>
 function Invoke-Native([string]$File, [string[]]$Arguments) {
@@ -254,9 +254,15 @@ if (-not (Test-Cmd 'npm')) {
     Stop-WithError '未找到 npm。请随 Node.js 22 LTS 一并安装。'
 }
 $nodeVer = (& node -v).TrimStart('v')
-$nodeMajor = [int]($nodeVer.Split('.')[0])
-if ($nodeMajor -lt 18) {
-    Stop-WithError "Node.js 版本为 $nodeVer，本项目要求 >= 18。"
+$nodeParts = $nodeVer.Split('.')
+$nodeMajor = [int]$nodeParts[0]
+$nodeMinor = [int]$nodeParts[1]
+# 与 start.sh 及前端锁文件里的 Node.js 要求保持一致。
+$nodeSupported = ($nodeMajor -ge 24) -or
+    ($nodeMajor -eq 22 -and $nodeMinor -ge 13) -or
+    ($nodeMajor -eq 20 -and $nodeMinor -ge 19)
+if (-not $nodeSupported) {
+    Stop-WithError "Node.js 版本为 $nodeVer，前端工具链要求 20.19+（20.x）、22.13+（22.x）或 24+。"
 }
 Write-Ok "uv / Node.js $nodeVer / npm 就绪"
 
@@ -295,7 +301,7 @@ Write-Step '笔记本'
 
 function Test-NotebookApi {
     try {
-        $resp = Invoke-WebRequest -Uri "$NotebookApi/api/notebooks" -UseBasicParsing -TimeoutSec 5
+        $resp = Invoke-WebRequest -Uri "$NotebookApi/api/health" -UseBasicParsing -TimeoutSec 5
         return ($resp.StatusCode -eq 200)
     } catch {
         return $false
@@ -305,7 +311,7 @@ function Test-NotebookApi {
 # -Prepare 只做准备，页面交给服务管理器去拉
 if ($Prepare) { $SkipNotebook = $true }
 
-# 笔记本后端已经并进 basic-agent，接口仍是 5055，页面仍是 8502。不再拉 Docker。
+# 笔记本后端已经并进 basic-agent，接口仍是 5055，页面仍是 8502，均由本机进程提供。
 $NotebookUiDir = Join-Path $PackRoot 'notebook-lite\frontend'
 $startNotebookUi = $false
 $notebookUp = $false
@@ -617,7 +623,8 @@ if ($SkipInstall) {
     if ($npmFromOfficial) { Write-Ok '就绪（官方源）' } else { Write-Ok '就绪' }
 }
 
-$viteBin = Join-Path $FrontendDir 'node_modules\vite\bin\vite.js'
+$viteEntry = 'node_modules\vite\bin\vite.js'
+$viteBin = Join-Path $FrontendDir $viteEntry
 if (-not (Test-Path $viteBin)) {
     Stop-WithError "未找到 $viteBin。请去掉 -SkipInstall 重跑，或在 frontend 下手动执行 npm install。"
 }
@@ -656,7 +663,7 @@ $buildErr = Join-Path $LogDir 'tagentnote.build.err.log'
 if ($Dev) {
     $frontMode = 'dev'
 } else {
-    $buildProc = Start-Process -FilePath 'node' -ArgumentList @($viteBin, 'build') `
+    $buildProc = Start-Process -FilePath 'node' -ArgumentList @($viteEntry, 'build') `
         -WorkingDirectory $FrontendDir -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput $buildOut -RedirectStandardError $buildErr
     # 必须马上取一次句柄：Start-Process -PassThru 拿到的进程对象如果没取过 Handle，
@@ -743,7 +750,7 @@ if ($buildProc) {
 Write-Step "启动 frontend (${viteHost}:${FrontendPort}，${frontMode})"
 # 直接用 node 跑 vite，不经 npm.cmd：npm 会再派生一个 node 子进程，
 # PID 文件记到的是 npm 那一层，stop 时杀不掉真正监听端口的进程。
-$viteArgs = @($viteBin, $frontMode, '--port', "$FrontendPort", '--strictPort', '--host', $viteHost)
+$viteArgs = @($viteEntry, $frontMode, '--port', "$FrontendPort", '--strictPort', '--host', $viteHost)
 $frontProc = Start-Process -FilePath 'node' -ArgumentList $viteArgs `
     -WorkingDirectory $FrontendDir -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput $frontOut -RedirectStandardError $frontErr
@@ -799,7 +806,7 @@ if ($startNotebookUi) {
             $env:PORT = '8502'
             $env:API_URL = 'http://127.0.0.1:5055'
             $env:INTERNAL_API_URL = 'http://127.0.0.1:5055'
-            $nbProc = Start-Process -FilePath 'node' -ArgumentList @((Join-Path $NotebookUiDir 'start-server.js')) `
+            $nbProc = Start-Process -FilePath 'node' -ArgumentList 'start-server.js' `
                 -WorkingDirectory $NotebookUiDir -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput $nbOut -RedirectStandardError $nbErr
             Write-PidFile $nbProc (Join-Path $RunDir 'notebook-ui.pid')

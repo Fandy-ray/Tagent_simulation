@@ -3,15 +3,14 @@
 #
 #   com.tagent.basic-agent   127.0.0.1:5001
 #   com.tagent.frontend      127.0.0.1:5173
-#   com.tagent.notebook      旧版 OpenNotebook 容器（可选，需要自行提供 Compose 文件）
 #
 # 装的是 LaunchAgent（~/Library/LaunchAgents），不是 LaunchDaemon：
 #   * 不需要 sudo，不动系统目录；
 #   * 以你自己的身份运行，文件属主不会变成 root；
-#   * 代价是必须登录到桌面才会跑。做无人值守服务器见 README「常见问题」。
+#   * 必须登录到桌面才会运行。无人值守部署见 knowlegebase/deployment/macos.md。
 #
 # 做的事：
-#   1. 检查依赖（uv / node，可选 docker）
+#   1. 检查依赖（uv / node）
 #   2. 跑 backend/scripts/start.sh --prepare 装依赖、生成 .env.runtime（幂等，密钥不改写）
 #   3. 占位符替换后写进 ~/Library/LaunchAgents/
 #   4. launchctl bootstrap + kickstart，最后做一次健康检查
@@ -19,7 +18,6 @@
 # 用法：
 #   ./install.sh                  仅本机访问（127.0.0.1）
 #   ./install.sh --lan            监听 0.0.0.0，供局域网访问
-#   ./install.sh --no-notebook    不装旧版 OpenNotebook 容器 job
 #   ./install.sh --skip-prepare   跳过第 2 步（依赖已经装好了）
 #   ./install.sh --dry-run        只打印会生成什么，不写任何文件
 #
@@ -28,17 +26,15 @@
 set -uo pipefail
 
 BIND_HOST='127.0.0.1'
-WITH_NOTEBOOK=1
 SKIP_PREPARE=0
 DRY_RUN=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --lan)          BIND_HOST='0.0.0.0' ;;
-        --no-notebook)  WITH_NOTEBOOK=0 ;;
         --skip-prepare) SKIP_PREPARE=1 ;;
         --dry-run)      DRY_RUN=1 ;;
-        -h|--help)      sed -n '2,29p' "$0"; exit 0 ;;
+        -h|--help)      sed -n '2,24p' "$0"; exit 0 ;;
         *) printf '未知参数: %s\n（--help 看用法）\n' "$1" >&2; exit 1 ;;
     esac
     shift
@@ -83,8 +79,8 @@ ok '项目结构完整'
 # LaunchAgent 不继承这个授权，chdir 和读文件会得到 EPERM，
 # launchd 记成 last exit code 78 (EX_CONFIG)，KeepAlive 狂重启。
 # 微信传来的 zip 还会打上 quarantine，后台执行脚本变成 exit 126。
-if xattr -p com.apple.quarantine "$PACK_ROOT" >/dev/null 2>&1 \
-    || xattr -p com.apple.quarantine "$PACK_ROOT/backend" >/dev/null 2>&1; then
+if [ "$DRY_RUN" = "0" ] && { xattr -p com.apple.quarantine "$PACK_ROOT" >/dev/null 2>&1 \
+    || xattr -p com.apple.quarantine "$PACK_ROOT/backend" >/dev/null 2>&1; }; then
     warn '检测到隔离属性（微信/浏览器下载常见），正在清除…'
     xattr -cr "$PACK_ROOT" 2>/dev/null || true
 fi
@@ -111,20 +107,6 @@ NODE_DIR="$(dirname "$NODE_BIN")"
 have uv || die '未找到 uv。装一个：brew install uv'
 ok "node: $NODE_BIN"
 
-DOCKER_BIN="$(command -v docker || true)"
-if [ "$WITH_NOTEBOOK" = "1" ]; then
-    if [ ! -f "$PACK_ROOT/opennotebook/docker-compose.yml" ]; then
-        warn '未提供 opennotebook/docker-compose.yml，跳过旧版 OpenNotebook 容器 job。'
-        WITH_NOTEBOOK=0
-    elif [ -z "$DOCKER_BIN" ]; then
-        warn '未找到 docker，跳过旧版 OpenNotebook 容器 job。'
-        WITH_NOTEBOOK=0
-    else
-        ok "docker: $DOCKER_BIN"
-        LABELS="$LABELS com.tagent.notebook"
-    fi
-fi
-
 # ---------------------------------------------------------------- 1. 前置准备
 if [ "$SKIP_PREPARE" = "1" ]; then
     step '跳过依赖准备（--skip-prepare）'
@@ -138,18 +120,19 @@ else
 fi
 
 # launchd 不会替你建目录：StandardOutPath 的父目录不存在时 job 直接起不来
-mkdir -p "$PACK_ROOT/backend/logs/runtime" || die '无法创建日志目录。'
+if [ "$DRY_RUN" = "0" ]; then
+    mkdir -p "$PACK_ROOT/backend/logs/runtime" || die '无法创建日志目录。'
+    mkdir -p "$AGENT_DIR" || die "无法创建 ${AGENT_DIR}。"
+fi
 
 # ---------------------------------------------------------------- 2. 生成 plist
 step '生成 LaunchAgent'
-mkdir -p "$AGENT_DIR" || die "无法创建 ${AGENT_DIR}。"
 
 render_plist() {
     sed -e "s|@TAGENT_ROOT@|$PACK_ROOT|g" \
         -e "s|@BIND_HOST@|$BIND_HOST|g" \
         -e "s|@NODE_BIN@|$NODE_BIN|g" \
         -e "s|@NODE_DIR@|$NODE_DIR|g" \
-        -e "s|@DOCKER_BIN@|$DOCKER_BIN|g" \
         "$HERE/$1.plist"
 }
 
@@ -182,7 +165,9 @@ step '加载并启动'
 unload_and_wait() {
     local label="$1" waited=0
     launchctl print "$DOMAIN/$label" >/dev/null 2>&1 || return 0
-    launchctl bootout "$DOMAIN/$label" >/dev/null 2>&1 || true
+    if ! launchctl bootout "$DOMAIN/$label" >/dev/null 2>&1 && [ -f "$AGENT_DIR/$label.plist" ]; then
+        launchctl unload "$AGENT_DIR/$label.plist" >/dev/null 2>&1 || true
+    fi
     while launchctl print "$DOMAIN/$label" >/dev/null 2>&1; do
         if [ "$waited" -ge 20 ]; then
             warn "$label : 卸载超时，仍在 launchd 里"
@@ -193,6 +178,14 @@ unload_and_wait() {
     done
     return 0
 }
+
+legacy_label='com.tagent.notebook'
+unload_and_wait "$legacy_label" || die "无法卸载旧版 ${legacy_label}，已保留其 plist。"
+legacy_plist="$AGENT_DIR/$legacy_label.plist"
+if [ -f "$legacy_plist" ] || [ -L "$legacy_plist" ]; then
+    rm -f "$legacy_plist" || die "无法删除旧版 ${legacy_plist}。"
+    ok "已清理旧版 $legacy_label"
+fi
 
 for label in $LABELS; do
     unload_and_wait "$label"
@@ -230,11 +223,6 @@ check_url 'http://127.0.0.1:5001/health' 'basic-agent' 600 \
     || warn "看日志：tail -50 '$PACK_ROOT/backend/logs/runtime/basic-agent.err.log'"
 check_url 'http://127.0.0.1:5173/' '前端' 180 \
     || warn "看日志：tail -50 '$PACK_ROOT/backend/logs/runtime/tagentnote.err.log'"
-if [ "$WITH_NOTEBOOK" = "1" ]; then
-    check_url 'http://localhost:5055/api/notebooks' 'OpenNotebook' 300 \
-        || warn '首次拉镜像很慢，可稍后再看；也确认一下 Docker Desktop 已经在跑。'
-fi
-
 printf '\n安装完成。\n'
 if [ "$BIND_HOST" = "0.0.0.0" ]; then
     printf '  浏览器访问:   http://%s:5173\n' "$(ipconfig getifaddr en0 2>/dev/null || echo '<本机IP>')"

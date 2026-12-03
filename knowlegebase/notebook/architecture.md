@@ -4,7 +4,7 @@
 
 > 这份文档回答四件事：tagent 现在的 agent 架构是什么样、OpenNotebook 是什么样、
 > OpenNotebook 哪些用得上哪些用不上、拆出来的新版怎么组织。
-> 本文保留拆分阶段的设计记录，当前目录结构见 [组件说明](overview.md)。
+> 本文保留拆分阶段的设计记录。涉及容器、镜像和旧版服务的内容是当时的实现背景，现行启动方式见 [组件说明](overview.md)。
 > 后端已并进 `backend/basic-agent`（2026-11-11）。前端仍在 `notebook-lite/frontend/`，由启动脚本拉到 8502。
 
 ---

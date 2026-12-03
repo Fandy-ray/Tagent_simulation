@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
+import os
+import re
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+import pytest
+from werkzeug.serving import make_server
+
 from app.service.notebook.assembly import build_services
 from app.repository.notebook.jobs import JobRepository
 from tests.notebook.conftest import FakeEmbedder, FakeLLM, make_settings, new_notebook, text_source, wait_job
@@ -18,6 +28,37 @@ def test_password_protects_everything_but_open_paths(make_app):
     assert client.get("/api/notebooks", headers={"Authorization": "Bearer s3cret"}).status_code == 200
     assert client.get("/api/notebooks", headers={"X-Password": "s3cret"}).status_code == 200
     assert client.options("/api/notebooks").status_code == 200
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Bash startup probe requires a POSIX shell")
+def test_startup_probe_detects_password_protected_notebook(make_app):
+    bash = shutil.which("bash")
+    if bash is None or shutil.which("curl") is None:
+        pytest.skip("Bash and curl are required")
+    app = make_app(password="startup-test-password")
+    assert app.test_client().get("/api/notebooks").status_code == 401
+    script = Path(__file__).resolve().parents[3] / "scripts/start.sh"
+    probe = re.search(r"^notebook_api_up\(\).*", script.read_text(), re.MULTILINE)
+    assert probe is not None
+    server = make_server("127.0.0.1", 0, app)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        subprocess.run(
+            [bash, "-c", probe.group() + "\nnotebook_api_up"],
+            env={
+                **os.environ,
+                "NOTEBOOK_API": f"http://127.0.0.1:{server.server_port}",
+                "NO_PROXY": "127.0.0.1",
+                "no_proxy": "127.0.0.1",
+            },
+            check=True,
+            timeout=10,
+        )
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
 
 
 def test_cors_and_errors(client, make_app):

@@ -52,7 +52,7 @@ export const sourceChatApi = {
     const token = getAuthToken()
 
     // Use relative URL to leverage Next.js rewrites
-    // This works both in dev (Next.js proxy) and production (Docker network)
+    // Development and production both use the Next.js streaming proxy.
     const url = `/api/sources/${sourceId}/chat/sessions/${sessionId}/messages`
 
     // Use fetch with ReadableStream for SSE

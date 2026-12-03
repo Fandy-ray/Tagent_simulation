@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]  # backend/
 SCRIPTS = sorted(
-    {*ROOT.glob("scripts/*.sh"), *ROOT.glob("deploy/**/*.sh"), *ROOT.parent.glob("*.command")}
+    {*ROOT.glob("scripts/*.sh"), *ROOT.parent.glob("deploy/**/*.sh"), *ROOT.parent.glob("*.command")}
 )
 BARE_VAR_BEFORE_NON_ASCII = re.compile(r"\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7f])")
 
@@ -50,7 +50,7 @@ def test_linux_installer_keeps_account_backend_on_loopback(tmp_path, lan):
         output = "echo Linux" if command == "uname" else "exit 0"
         executable.write_text(f"#!/bin/sh\n{output}\n", encoding="utf-8")
         executable.chmod(0o755)
-    arguments = [bash, str(ROOT.parent / "deploy/linux/install.sh"), "--dry-run", "--no-notebook"]
+    arguments = [bash, str(ROOT.parent / "deploy/linux/install.sh"), "--dry-run"]
     if lan:
         arguments.append("--lan")
     result = subprocess.run(
@@ -67,4 +67,5 @@ def test_linux_installer_keeps_account_backend_on_loopback(tmp_path, lan):
     assert "Environment=BASIC_AGENT_HOST=127.0.0.1" in backend
     frontend_host = "0.0.0.0" if lan else "127.0.0.1"
     assert f"--strictPort --host {frontend_host}" in result.stdout
+    assert "----- tagent-notebook.service -----" not in result.stdout
     assert not re.search(r"@[A-Z_]+@", result.stdout)

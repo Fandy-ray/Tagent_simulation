@@ -8,7 +8,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Database, Server, ChevronDown, ExternalLink } from 'lucide-react'
+import { Database, Server, ChevronDown } from 'lucide-react'
 import { ConnectionError } from '@/lib/types/config'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
@@ -32,7 +32,7 @@ export function ConnectionErrorOverlay({
       aria-live="assertive"
       aria-atomic="true"
     >
-      <Card className="max-w-2xl w-full p-8 space-y-6">
+      <Card className="max-h-[calc(100dvh_-_2rem)] max-w-2xl w-full overflow-y-auto p-8 space-y-6">
         {/* Error icon and title */}
         <div className="flex items-center gap-4">
           {isApiError ? (
@@ -76,45 +76,37 @@ export function ConnectionErrorOverlay({
           <h2 className="font-semibold mt-4">{t('connectionErrors.quickFixes')}</h2>
           {isApiError ? (
             <div className="space-y-2 text-sm bg-muted p-4 rounded">
-              <p className="font-medium">{t('connectionErrors.setApiUrl')}</p>
-              <code className="block bg-background p-2 rounded text-xs">
-                # {t('connectionErrors.dockerLabel')}:
-                <br />
-                docker run -e API_URL=http://your-host:5055 ...
-                <br />
-                <br />
-                # {t('connectionErrors.localDevLabel')}:
-                <br />
-                API_URL=http://localhost:5055
-              </code>
+              <p className="font-medium">{t('connectionErrors.frontendEnvironment')}</p>
+              <p>{t('connectionErrors.localDevLabel')} <code>notebook-lite/frontend/</code></p>
+              <p>Bash</p>
+              <pre className="overflow-x-auto rounded bg-background p-2 text-xs">
+                <code>{`export HOSTNAME=127.0.0.1
+export API_URL=http://localhost:8502
+export INTERNAL_API_URL=http://127.0.0.1:5055
+npm run build && npm start`}</code>
+              </pre>
+              <details>
+                <summary className="cursor-pointer">PowerShell</summary>
+                <pre className="mt-2 overflow-x-auto rounded bg-background p-2 text-xs">
+                  <code>{`$env:HOSTNAME = '127.0.0.1'
+$env:API_URL = 'http://localhost:8502'
+$env:INTERNAL_API_URL = 'http://127.0.0.1:5055'
+npm.cmd run build
+if ($LASTEXITCODE -eq 0) { npm.cmd start }`}</code>
+                </pre>
+              </details>
             </div>
           ) : (
             <div className="space-y-2 text-sm bg-muted p-4 rounded">
-              <p className="font-medium">{t('connectionErrors.checkSurreal')}</p>
-              <code className="block bg-background p-2 rounded text-xs">
-                # {t('connectionErrors.dockerLabel')}:
-                <br />
-                docker compose ps | grep surrealdb
-                <br />
-                docker compose logs surrealdb
-              </code>
+              <p className="font-medium">{t('connectionErrors.checkStorage')}</p>
+              <code>ON_DATA_DIR</code>
             </div>
           )}
         </div>
 
-        {/* Documentation link */}
-        <div className="text-sm">
-          <p>{t('connectionErrors.seeDocumentation')}</p>
-          <a
-            href="https://github.com/lfnovo/open-notebook"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary hover:underline inline-flex items-center gap-1"
-          >
-            {t('connectionErrors.docLink')}
-            <ExternalLink className="w-4 h-4" />
-          </a>
-        </div>
+        <p className="text-sm">
+          {t('connectionErrors.seeDocumentation')} <code>knowlegebase/notebook/overview.md</code>
+        </p>
 
         {/* Collapsible technical details */}
         {error.details && (

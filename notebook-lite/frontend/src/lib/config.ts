@@ -1,6 +1,6 @@
 /**
  * Runtime configuration for the frontend.
- * This allows the same Docker image to work in different environments.
+ * The browser-facing API URL can vary across deployments of the same build.
  */
 
 import { AppConfig, BackendConfigResponse } from '@/lib/types/config'

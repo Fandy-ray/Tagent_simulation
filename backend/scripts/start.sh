@@ -7,7 +7,7 @@
 #     frontend    127.0.0.1:5173          前端（先构建，再用 Vite preview 提供生产包）
 #     Lite 笔记本页面    127.0.0.1:8502          notebook-lite/frontend，等接口就绪后再拉
 #
-# 不再使用原来的 Docker OpenNotebook。笔记本接口起不来时继续启动其余服务，
+# 各组件均使用本机进程。笔记本接口起不来时继续启动其余服务，
 # 此时答疑只用本地教材 book1.md。
 #
 # 脚本可重复执行；已有的 .env.runtime 里的密钥永远不会被改写。
@@ -293,7 +293,8 @@ mkdir -p "$RUN_DIR" "$LOG_DIR" || die "无法创建 $RUN_DIR / ${LOG_DIR}。"
 # ------------------------------------------------- 1. Lite 笔记本页面
 step '笔记本'
 
-notebook_api_up() { curl -fsS -m 5 -o /dev/null "$NOTEBOOK_API/api/notebooks" 2>/dev/null; }
+# 探活使用公开接口，开启笔记本口令后也能判断服务是否就绪。
+notebook_api_up() { curl -fsS -m 5 -o /dev/null "$NOTEBOOK_API/api/health" 2>/dev/null; }
 
 NOTEBOOK_UI_DIR="$PACK_ROOT/notebook-lite/frontend"
 NOTEBOOK_UP=0

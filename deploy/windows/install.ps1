@@ -86,7 +86,7 @@ if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {
 
 foreach ($cmd in @('uv', 'node', 'npm')) {
     if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
-        Stop-WithError "未找到 $cmd。先按项目 README 的「环境要求」装好 uv 与 Node.js 22 LTS。"
+        Stop-WithError "未找到 $cmd。先按 knowlegebase/deployment/windows.md 的环境说明装好 uv 与 Node.js 22 LTS。"
     }
 }
 Write-Ok 'uv / node / npm 就绪'
@@ -105,7 +105,7 @@ if ($SkipPrepare) {
     }
 }
 
-if (-not (Test-Path $LogDir)) {
+if (-not $DryRun -and -not (Test-Path $LogDir)) {
     New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 }
 

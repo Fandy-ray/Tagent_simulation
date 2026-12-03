@@ -13,7 +13,7 @@
 
 拆分过程和分层对应关系见[架构分析与拆分方案](architecture.md)。
 
-后端已经并进 `backend/basic-agent`（同一个进程，接口仍是 `5055`，检索不再 HTTP 打一圈）。
+Notebook Lite 的后端集成在 `backend/basic-agent`，默认通过 `127.0.0.1:5055` 提供兼容接口。TAgent 可在同一进程内调用笔记本检索服务。
 组件源码结构
 
 ```text
@@ -24,17 +24,15 @@ notebook-lite/
 ```
 
 主题的配置与应用步骤见[配色与主题脚本](theme.md)。
-账号模式接入的完整版 OpenNotebook 在独立仓库维护，说明见 [账号交付清单](../accounts/delivery.md)。
+Notebook Lite 适用于 `TAGENT_AUTH_ENABLED=0` 的共享笔记本部署，使用同一份 SQLite 数据。启用 `TAGENT_AUTH_ENABLED=1` 后，basic-agent 不挂载 Lite 接口，平台的笔记本入口使用独立部署的完整版 OpenNotebook。 [后端装配](../../backend/basic-agent/app/factory.py) · [账号交付清单](../accounts/delivery.md)
 
 ## 跑起来
 
-平时用项目根目录的 `start.command` / `start.bat` 或 `backend/scripts/start.sh` 启动。脚本拉起 basic-agent（答疑 `5001`，笔记本接口 `5055`）和 `notebook-lite/frontend/`（`8502`）。
+未启用账号模式时，可以用项目根目录的 `start.command` / `start.bat` 或 `backend/scripts/start.sh` 启动。脚本拉起 basic-agent（答疑 `5001`，笔记本接口 `5055`），待笔记本接口就绪后再启动 `notebook-lite/frontend/`（`8502`）。
 
 笔记本后端源码在 `backend/basic-agent/app/` 的各层 `notebook/` 子包，不再单独起一个 Python 进程。
 
-只想看页面时：
-
-需要：Python 3.12 + [uv](https://docs.astral.sh/uv/)、Node.js 20+。
+手动启动需要 Python 3.12、uv 和 Node.js。包含开发检查在内的依赖需要 Node.js 20.19+（20.x）、22.13+（22.x）或 24+。建议使用 Node.js 22 LTS。 [uv](https://docs.astral.sh/uv/) · [前端锁文件](../../notebook-lite/frontend/package-lock.json)
 
 ```bash
 # 后端在 basic-agent 里（5001 和 5055）
@@ -44,33 +42,56 @@ uv run python main.py
 ```
 
 ```bash
-# 前端（默认 8502，和原版同端口；/api/* 转给后端）
+# 另开终端，从项目根目录启动前端
 cd notebook-lite/frontend
 npm ci
-npm run build      # 构建时决定后端地址，默认 http://localhost:5055，换地址就在构建前设 INTERNAL_API_URL
-npm start
+INTERNAL_API_URL=http://127.0.0.1:5055 npm run build
+HOSTNAME=127.0.0.1 API_URL=http://localhost:8502 INTERNAL_API_URL=http://127.0.0.1:5055 npm start
 ```
 
-浏览器打开 http://localhost:8502 。tagent 的 `/notebook` 页面 iframe 嵌的也是这个地址。
+Windows 手动启动前端时，在项目根目录打开 PowerShell 执行以下命令。
 
-> 原版 OpenNotebook 的 Docker 容器如果还开着，会占着 5055 / 8502，先停掉它，或者为 Notebook Lite 配置其他端口。
+```powershell
+Set-Location notebook-lite/frontend
+npm.cmd ci
+$env:HOSTNAME = '127.0.0.1'
+$env:API_URL = 'http://localhost:8502'
+$env:INTERNAL_API_URL = 'http://127.0.0.1:5055'
+npm.cmd run build
+if ($LASTEXITCODE -eq 0) { npm.cmd start }
+```
 
-**前端连后端的两条路**（沿用原版的设计，容易踩坑）：
+浏览器打开 <http://localhost:8502>。教学前端在未启用账号模式时默认在 `/notebook` 嵌入 `http://localhost:8502/notebooks`。
 
-- 普通接口：浏览器**直接**连后端。地址由前端的 `/config` 决定——没设 `API_URL` 时自动拼成
-  「当前页面的主机名 + `:5055`」。所以后端不在 5055 时，启动前端要设 `API_URL`，例如
-  `API_URL=http://localhost:5056 npm start`（运行时生效，不用重新构建）。后端默认允许跨域。
-- 流式接口（问答、来源聊天）和 `/api/*` 改写：由 Next 服务端转发到 `INTERNAL_API_URL`
-  （默认 `http://localhost:5055`）。改写规则在**构建时**写死，换后端地址要带着 `INTERNAL_API_URL` 重新 `npm run build`；
-  流式转发运行时读这个变量。
+如果已有其他服务占用 5055 或 8502，可先停止对应服务，或按下文改用空闲端口。
+
+前端的两个地址分别供浏览器和 Next.js 使用。
+
+- `API_URL` 是浏览器请求普通笔记本接口时使用的地址，由 Next.js 的 `/config` 在运行时返回。设为笔记本页面的访问源，浏览器就会从同源访问 `/api/*`。未设置时，`/config` 会尝试使用 `NEXT_PUBLIC_API_URL`，再根据请求地址推导主机和 `5055` 端口。 [运行时配置](../../notebook-lite/frontend/src/app/config/route.ts)
+- `INTERNAL_API_URL` 是 Next.js 到 basic-agent 的地址，默认 `http://localhost:5055`。普通 `/api/*` 转发使用构建时保存的地址，流式问答和来源聊天使用运行时地址。切换后端端口时，带着新值重新构建并启动。 [Next.js 转发配置](../../notebook-lite/frontend/next.config.ts) · [流式转发](../../notebook-lite/frontend/src/app/api/_sse-proxy.ts)
 
 换端口的完整例子（后端 5056、前端 8503）：
 
 ```bash
 ON_PORT=5056 uv run python main.py                      # backend/basic-agent/ 下
 INTERNAL_API_URL=http://127.0.0.1:5056 npm run build     # notebook-lite/frontend/ 下
-PORT=8503 API_URL=http://localhost:5056 INTERNAL_API_URL=http://127.0.0.1:5056 npm start
+HOSTNAME=127.0.0.1 PORT=8503 API_URL=http://localhost:8503 INTERNAL_API_URL=http://127.0.0.1:5056 npm start
 ```
+
+### 局域网反代
+
+basic-agent 的 Lite 接口固定监听回环地址 `127.0.0.1`，`ON_PORT` 可改端口。集成入口不使用 `ON_HOST`。在同一主机启动 basic-agent 和 Notebook Lite 的 Next.js 服务，由 Next.js 将 `/api/*` 转发到回环地址。 [监听入口](../../backend/basic-agent/main.py)
+
+例如，将外层 HTTPS 反代的 `https://notebook.example.com` 转发到同主机的 `http://127.0.0.1:8502`，并保留流式响应。将以下命令中的域名换成实际部署地址，从 `notebook-lite/frontend/` 执行。
+
+```bash
+INTERNAL_API_URL=http://127.0.0.1:5055 npm run build
+HOSTNAME=127.0.0.1 API_URL=https://notebook.example.com INTERNAL_API_URL=http://127.0.0.1:5055 npm start
+```
+
+浏览器访问 HTTPS 入口，Next.js 经回环转发到 5055。可通过该入口的 `/config` 确认 `apiUrl` 正确，再访问 `/api/config` 确认 API 转发成功。需要接入教学前端时，在 `frontend/.env` 配置 `PUBLIC_OPENNOTEBOOK_URL=https://notebook.example.com/notebooks` 和 `PUBLIC_OPENNOTEBOOK_API_URL=/opennotebook-api`，然后重新启动教学前端。 [教学前端代理](../../frontend/vite.config.ts)
+
+Notebook Lite 的口令保护覆盖共享笔记本接口。设置 `OPEN_NOTEBOOK_PASSWORD` 后，需将同一口令提供给 basic-agent 和教学前端的代理进程。只运行 Notebook Lite 时也可用 `ON_PASSWORD`；该变量优先于 `OPEN_NOTEBOOK_PASSWORD`，若两者同时配置需保持一致，避免后端与教学前端代理使用不同口令而返回 401。空值会让能访问该入口的人直接使用笔记本。 [口令校验](../../backend/basic-agent/app/api/notebook/security.py) · [教学前端代理](../../frontend/vite.config.ts)
 
 ### 前端为什么用 webpack 构建
 
@@ -93,7 +114,7 @@ Next 16 默认的 Turbopack 在**路径里有中文**时处理 Google 字体会�
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `ON_HOST` / `ON_PORT` | `127.0.0.1` / `5055` | 监听地址；Docker 里要设 `0.0.0.0` |
+| `ON_PORT` | `5055` | Lite 接口的回环监听端口；设为教学接口端口时共用该监听 |
 | `ON_DATA_DIR` | macOS `~/Library/Application Support/OpenNotebookLite` | SQLite 库 `notebook.sqlite3` 和上传文件 `uploads/` 放这里 |
 | `ON_PASSWORD`（或原版的 `OPEN_NOTEBOOK_PASSWORD`） | 空 = 不鉴权 | 设了就要 `Authorization: Bearer <口令>`（也认 `X-Password`） |
 | `ON_LLM_BASE_URL` | `http://127.0.0.1:5001/v1/raw` | OpenAI 兼容接口；默认就是 tagent 的原样转发通道 |

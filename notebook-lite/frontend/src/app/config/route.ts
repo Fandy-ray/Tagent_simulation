@@ -58,7 +58,7 @@ function extractHostname(hostHeader: string): string | null {
  * 2. Otherwise, detect from incoming HTTP request headers (zero-config)
  * 3. Fallback to localhost:5055 if detection fails
  *
- * This allows the same Docker image to work in different deployment scenarios.
+ * This allows the same frontend build to work behind different public URLs.
  */
 export async function GET(request: NextRequest) {
   // Priority 1: Check if API_URL is explicitly set

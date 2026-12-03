@@ -9,13 +9,13 @@ export const searchApi = {
     return response.data
   },
 
-  // Ask with streaming (uses relative URL for Docker compatibility)
+  // Ask with streaming using the Next.js proxy on the same origin.
   askKnowledgeBase: async (params: AskRequest, signal?: AbortSignal) => {
     // Get auth token using the same logic as apiClient interceptor
     const token = getAuthToken()
 
     // Use relative URL to leverage Next.js rewrites
-    // This works both in dev (Next.js proxy) and production (Docker network)
+    // Development and production both use the Next.js streaming proxy.
     const url = '/api/search/ask'
 
     // Use fetch with ReadableStream for SSE

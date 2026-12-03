@@ -14,7 +14,7 @@ com.tagent.frontend      127.0.0.1:5173   前端（浏览器开这个）
 无人值守的场景见文末「常见问题」。
 
 `install.sh` 打出 basic-agent / 前端都「就绪」就可以关终端了。服务在后台跑，
-不依赖那个窗口。笔记本页（8502）是另一件事，见下面「OpenNotebook」。
+不依赖那个窗口。笔记本页面（8502）的启动方式见 [Notebook Lite](#五notebook-lite)。
 
 ## 一、前置
 
@@ -70,7 +70,6 @@ cd ~/TAgent/deploy/macos
 | 参数 | 说明 |
 |---|---|
 | `--lan` | 监听 `0.0.0.0`，供局域网访问（明文 HTTP，仅限内网演示） |
-| `--no-notebook` | 不注册旧版 OpenNotebook 容器 job |
 | `--skip-prepare` | 跳过依赖安装（确认**这台机器上**已经 `uv sync` 过才用） |
 | `--dry-run` | 只打印会生成的 plist，不写任何文件 |
 
@@ -121,11 +120,11 @@ curl -X POST http://127.0.0.1:5001/admin/model-providers \
 然后刷新 http://localhost:5173 。Key 明文写在
 `backend/basic-agent/config/model_providers.json`，不要外传。
 
-## 五、OpenNotebook（可选）
+## 五、Notebook Lite
 
-Lite 的笔记本接口随 basic-agent 启动，默认监听 5055。通过 `start.command` 启动时，脚本会拉起 `notebook-lite/frontend/` 的 8502 页面。使用 launchd 时，可以按 [OpenNotebook Lite 说明](../notebook/overview.md) 中的前端步骤另行启动页面。
+匿名模式下，Notebook Lite 接口随 basic-agent 启动，默认监听 5055。launchd 安装器只管理教学前后端，8502 页面可按[笔记本前端步骤](../notebook/overview.md#跑起来)另行启动。
 
-已有旧版 Docker 部署可在项目根目录下提供 `opennotebook/docker-compose.yml`。安装器在该文件和 Docker 均可用时注册 `com.tagent.notebook`，该 job 会等待 Docker 引擎就绪后再启动容器。
+从旧部署切换时，先按[旧版笔记本迁移检查](legacy-notebook-migration.md)停止旧服务、备份数据并确认 5055 / 8502 端口已释放。重新安装时，脚本会卸载旧的 `com.tagent.notebook` 并移除对应 plist。卸载旧 LaunchAgent 不会停止已在后台运行的旧容器，需在切换前用原部署工具停止。清理失败时保留旧 plist 供排查，笔记数据保留。
 
 ## 六、日常运维
 
@@ -135,7 +134,6 @@ PACK=~/TAgent
 # 日志（launchd 不像 journald 有统一日志，落地成文件）
 tail -f "$PACK/backend/logs/runtime/basic-agent.err.log"
 tail -f "$PACK/backend/logs/runtime/tagentnote.err.log"
-tail -f "$PACK/backend/logs/runtime/notebook.err.log"
 
 # 重启单个服务
 launchctl kickstart -k gui/$(id -u)/com.tagent.frontend
@@ -157,14 +155,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.tagent.frontend.plis
 cd ~/TAgent/deploy/macos
 ./uninstall.sh                  # 停止 + 卸载 + 删 plist
 ./uninstall.sh --stop-only      # 只停，保留登录自启配置
-./uninstall.sh --keep-notebook  # 笔记本 job 保留
 ```
 
-卸载会保留代码、依赖、密钥和笔记数据。如果配置了旧版 Docker 笔记本，容器需通过其 Compose 文件停止：
-
-```bash
-docker compose -f ~/TAgent/opennotebook/docker-compose.yml stop
-```
+如果仍有旧的 `com.tagent.notebook`，也会一并处理。卸载保留代码、依赖、密钥和笔记数据。
 
 ## 八、常见问题
 
@@ -174,17 +167,14 @@ docker compose -f ~/TAgent/opennotebook/docker-compose.yml stop
 | `Bootstrap failed: 37: Operation already in progress` | 上一次 bootout 还没退干净。等几秒重试；`install.sh` 已经自己处理了这个竞态 |
 | job 装上了但没跑 | `launchctl print gui/$(id -u)/com.tagent.basic-agent` 看 `last exit code`。日志目录不存在是最常见原因（launchd 不会替你建目录） |
 | `last exit code = 78` / 健康检查 600 秒超时 | 项目位于「下载 / 桌面 / 文稿」里。移到 `~/TAgent` 后重新 `./install.sh`（脚本现在会直接拒绝装在隐私目录） |
-| 笔记本 job `exit 126` / `Operation not permitted` | 同上，或微信隔离属性。`install.sh` 会 `xattr -cr`；仍不行就移出「下载」 |
 | 前端秒退，`Cannot find native binding` | 微信隔离拦住了 rolldown 的 `.node`。`xattr -cr frontend/node_modules` |
 | basic-agent 日志里 python 指向 `/Users/别人/` | 从其他机器复制的 `.venv` 不能用。去掉 `--skip-prepare` 重装 |
 | 端口 5001 被 `ControlCenter` 占 | 「隔空播放接收器」：系统设置 → 通用 → 隔空播放与接力，关掉 |
 | 弹「是否允许接受传入连接」 | 用了 `--lan` 时会弹，选「允许」 |
 | 重启电脑后没起来 | LaunchAgent 要**登录**才跑。开了自动登录的话就没问题 |
-| 页面「未检测到 OpenNoteBook」 | 检查 8502 页面和 5055 接口。旧版容器可用 `docker version --format '{{.Server.Version}}'` 检查引擎 |
-| `docker.sock: no such file` | Docker Desktop 没起来或界面崩了。修 Docker，不是重装 TAgent。国内访问 docker.com 超时只影响拉镜像/更新 |
-| 笔记本 job 一直重启 | Docker 没起来。`notebook-up.sh` 最多等 5 分钟，超时后 launchd 隔 30 秒再试 |
+| 笔记本页面不可用 | 确认笔记本前端已另行启动，检查 8502 页面和 5055 接口 |
 | 想停服务却被拉回来 | 不要只用 `stop.command`（下次登录 launchd 还会起）。彻底停：`./uninstall.sh` |
-| 想不登录也跑 | 需要配置 LaunchDaemon（`/Library/LaunchDaemons`，需要 sudo，且要在 plist 里指定 `UserName`）。旧版 Docker 服务还依赖 Docker 引擎 |
+| 想不登录也跑 | 需要配置 LaunchDaemon（`/Library/LaunchDaemons`，需要 sudo，且要在 plist 里指定 `UserName`） |
 
 ## 九、plist 说明
 
@@ -195,11 +185,6 @@ docker compose -f ~/TAgent/opennotebook/docker-compose.yml stop
 | `@TAGENT_ROOT@` | 项目根目录绝对路径 |
 | `@BIND_HOST@` | `127.0.0.1` 或 `0.0.0.0` |
 | `@NODE_BIN@` / `@NODE_DIR@` | node 的绝对路径 / 所在目录（launchd 的 PATH 很干净，找不到 nvm、Homebrew 里的 node） |
-| `@DOCKER_BIN@` | docker 的绝对路径 |
 
 密钥**不写进 plist**（plist 是明文且会被 Time Machine 备份）——
 `main.py` 自己会用 python-dotenv 读 `.env.runtime`。plist 里只钉死监听地址和端口。
-
-`notebook-up.sh` 是给笔记本 job 用的小包装：登录后 launchd 起得比 Docker Desktop
-快，它先等引擎就绪（最多 5 分钟）再 `compose up`。单独成一个脚本是因为 shell 里的
-`2>&1`、`&&` 写进 plist 的 XML 要转义成 `&amp;`，既难读又容易写错。

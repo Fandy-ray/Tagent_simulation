@@ -104,7 +104,8 @@ CSRF 仍校验 Origin，但链路本身不可信。仅建议校内/短期演示�
 - 更换管理员初始口令（当前为弱口令，交付前必须更换）；
 - 不要对该入口做公网映射；
 - 恢复 HTTPS 时，删掉 `TAGENT_ALLOW_INSECURE_HTTP` / `OPEN_NOTEBOOK_ALLOW_INSECURE_HTTP`，
-  把两个 `PUBLIC_ORIGIN` 改回 `https://`，`AUTH_COOKIE_SECURE` 改回 1 即可，无需回滚代码。
+  把两个 `PUBLIC_ORIGIN` 改回 `https://`，并将 `TAGENT_AUTH_COOKIE_SECURE` 改回 `1`。
+  两个服务的 `TAGENT_SESSION_COOKIE_NAME` 都要恢复为 `__Host-tagent_session`，同时更新教学前端的笔记本 HTTPS 地址、重启相关进程并重新登录。完整路由配置与验收见[账号上线核对](../accounts/release-checklist.md)。
 
 ## 六、已验证（2026-11-21）
 

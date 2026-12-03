@@ -1,5 +1,5 @@
 // next build 的 standalone 产物不带静态文件，按 Next 文档把 public 和 .next/static 拷进去，
-// 这样 `npm start`（node start-server.js）就能直接跑。原版是在 Dockerfile 里做这一步。
+// 这样 `npm start`（node start-server.js）能从独立构建目录直接提供页面和静态资源。
 import { cpSync, existsSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
