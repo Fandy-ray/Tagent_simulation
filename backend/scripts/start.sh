@@ -661,7 +661,7 @@ if [ "$START_NOTEBOOK_UI" = "1" ]; then
     fi
 fi
 
-# 「启动说明.txt」让人手动开 /knowledge 看这一项，这里直接替他看了。
+# 「knowlegebase/getting-started/启动说明.txt」让人手动开 /knowledge 看这一项，这里直接替他看了。
 step '检查知识来源'
 # 这个接口已经改成不阻塞（探活挪到后台，见 app/infra/background_probe.py），
 # 不再需要为「OpenNotebook 连不上要等 15~20 秒」留 60 秒。

@@ -7,7 +7,7 @@
 #   自己补一条 /agent-api 的反代规则，那是另一套部署，不在本单元的范围内。
 [Unit]
 Description=TAgent 前端 (Vite)
-Documentation=file://@TAGENT_ROOT@/deploy/linux/README.md
+Documentation=file://@TAGENT_ROOT@/knowlegebase/deployment/linux.md
 After=network-online.target tagent-basic-agent.service
 Wants=network-online.target
 # 用 Wants 而不是 Requires：后端挂了前端页面还能开（只是请求 502），

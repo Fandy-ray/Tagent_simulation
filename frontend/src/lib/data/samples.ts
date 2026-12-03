@@ -5,7 +5,7 @@
  * 自己写的范例入库、大家共用；别人的文章命名成 `*.local.txt`，被 .gitignore 挡在仓库外，
  * 只在本机出现（仓库是公开的）。两种都会被下面的 glob 读到。
  *
- * 文件格式（见 src/lib/samples/README.md）：
+ * 文件格式（见 knowlegebase/frontend/essay-samples.md）：
  *   第一行写题目，空一行，之后是正文；
  *   没有空行就整篇算正文，题目取文件名。
  */

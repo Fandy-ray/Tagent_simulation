@@ -11,7 +11,7 @@ tests/test_architecture.py 也会跑它：违规时测试直接红，不用等�
      （抽取式重构最容易漏的就是"函数搬走了、它依赖的 import 没跟着搬"，
        这种问题只在跑到那一行时才炸，测试未必覆盖得到）
   2. 未使用的 import（1、2 两项也查测试文件）
-  3. 分层依赖方向（见 docs/basic-agent-layering-plan.md §9）
+  3. 分层依赖方向（见 knowlegebase/architecture/backend-layering-plan.md 第 9 节）
   4. 配置收口：os.getenv 只允许出现在 app/config.py
   5. Flask 只允许出现在 app/api/ 与 app/factory.py
   6. controller（app/api 里定义了 blueprint 的模块）之间不得互相 import

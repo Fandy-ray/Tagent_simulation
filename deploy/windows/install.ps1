@@ -14,7 +14,7 @@
 
     任务以当前用户身份、在登录会话里运行，所以不需要保存密码（保存密码才能
     「不登录也运行」，那要把明文凭据交给任务计划程序，本脚本不做这件事）。
-    无人值守的服务器场景见 README.md 的「常见问题」。
+    无人值守的服务器场景见 knowlegebase/deployment/windows.md 的「常见问题」。
 .PARAMETER Lan
     前端监听 0.0.0.0，供局域网访问（默认仅本机 127.0.0.1）。
 .PARAMETER NoWatchdog
@@ -221,4 +221,4 @@ Write-Host "  手动停止:     stop.bat（看门狗会在 $IntervalMinutes 分�
 Write-Host "                要彻底停请先跑 .\uninstall.ps1）"
 Write-Host "  卸载:         .\uninstall.ps1`n"
 Write-Host '还没登记模型的话，先用自己的 DeepSeek Key 登记一个，否则答疑和出题都会失败：' -ForegroundColor Yellow
-Write-Host '  见项目根目录 README.md 第 3 步。' -ForegroundColor Yellow
+Write-Host '  模型登记说明见 knowlegebase/getting-started/overview.md 的「登记模型」。' -ForegroundColor Yellow

@@ -217,4 +217,4 @@ if [ "$BIND_HOST" = "0.0.0.0" ]; then
     printf '对外提供服务请在前面加 Nginx/Caddy 反代并配 HTTPS，同时放行防火墙 5173。\n\n'
 fi
 printf '还没登记模型的话，先用自己的 DeepSeek Key 登记一个，否则答疑和出题都会失败：\n'
-printf '  见项目根目录 README.md 第 3 步。\n\n'
+printf '  模型登记说明见 knowlegebase/getting-started/overview.md 的「登记模型」。\n\n'

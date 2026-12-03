@@ -9,7 +9,7 @@
 s6（上游卡死）会把两个闸门名额各占住约 90 秒，跑完要重启上面两个服务。
 chaos_server 占着 5001 时前端（npm run dev）也能直接连上，可以在浏览器里手动试连点、刷新、断网。
 
-结果与结论记在 backend/文档/极端场景压测与稳定性升级.md。
+结果与结论见 knowlegebase/testing/stability.md。
 """
 import json
 import os

@@ -5,7 +5,7 @@
 # 换成实际值，复制过去，再 systemctl daemon-reload。
 [Unit]
 Description=TAgent basic-agent (RAG / 出卷判卷)
-Documentation=file://@TAGENT_ROOT@/deploy/linux/README.md
+Documentation=file://@TAGENT_ROOT@/knowlegebase/deployment/linux.md
 After=network-online.target
 Wants=network-online.target
 # 挂了自动拉起，但别无限重启刷屏：300 秒内起 5 次还不行就停下等人来看。

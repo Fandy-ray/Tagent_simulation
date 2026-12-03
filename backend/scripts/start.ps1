@@ -210,7 +210,7 @@ function Update-EnvFile($Path, [hashtable]$Updates) {
 .SYNOPSIS
     读取 .env 里的密钥；空值等同于没有。
 .DESCRIPTION
-    「启动说明.txt」让人直接把 .env.runtime.example 复制成 .env.runtime，而模板里
+    「knowlegebase/getting-started/启动说明.txt」让人直接把 .env.runtime.example 复制成 .env.runtime，而模板里
     所有密钥都是空的。空的 AGENT_ADMIN_TOKEN 会让 /admin/model-providers 直接
     返回 503 —— 于是"登记模型"这一步根本做不了，而且报错信息完全看不出是这个
     原因。所以"键存在但值为空"必须和"键不存在"一样对待：照样生成。
@@ -689,7 +689,7 @@ if (-not (Wait-Health "http://127.0.0.1:$AgentPort/health" $AgentTimeout $agentP
 }
 Write-Ok "已就绪 (PID $($agentProc.Id))"
 
-# 「启动说明.txt」让人手动开 /knowledge 看这一项，这里直接替他看了。
+# 「knowlegebase/getting-started/启动说明.txt」让人手动开 /knowledge 看这一项，这里直接替他看了。
 Write-Step '检查知识来源'
 # 这个接口已经不阻塞（探活挪到后台），刚启动时头一两次读到的 notebook_reachable 还是 null（还没探完）：
 # 以前把 null 也当成「连不上」报。现在是 null 就隔 1 秒再读，最多 10 秒。

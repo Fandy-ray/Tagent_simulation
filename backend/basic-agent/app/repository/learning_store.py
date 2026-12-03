@@ -1,6 +1,6 @@
 """学习记录的持久化存储（SQLite）：答疑对话、论文批改、整卷作答与成绩。
 
-为什么是 SQLite（选型与压测见 backend/文档/数据库方案选型与压测报告.md）：
+为什么是 SQLite（选型与压测见 knowlegebase/testing/database-selection.md）：
 - 崩溃测试里已确认的写入零丢失、成批事务不会只进去半批；
 - 就在应用进程里，单机读写比服务端库快 2~6 倍，不多一个要起、要守的服务；
 - Python 自带，macOS / Windows / Linux 一样用，不依赖 Docker。
