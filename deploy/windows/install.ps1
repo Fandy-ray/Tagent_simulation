@@ -1,12 +1,12 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    把 TAgent 装成开机自启的计划任务（Windows）。
+    注册 TAgent 教学平台的登录自启任务（Windows）。
 .DESCRIPTION
-    Windows 没有 systemd / launchd 那样的现成进程守护，又不想让交接包依赖
+    Windows 没有 systemd / launchd 那样的现成进程守护，又不想让项目依赖
     NSSM、WinSW 这类第三方工具，所以用系统自带的「任务计划程序」做两件事：
 
-        TAgent-Start      登录时跑一次 scripts\start.ps1，把三个服务拉起来
+        TAgent-Start      登录时跑一次 backend\scripts\start.ps1，把三个服务拉起来
         TAgent-Watchdog   每 5 分钟探一次健康，挂了就重新拉起
 
     Watchdog 就是这里的"健壮性"：systemd 有 Restart=on-failure、launchd 有
@@ -20,7 +20,7 @@
 .PARAMETER NoWatchdog
     只装开机自启，不装 5 分钟一次的看门狗。
 .PARAMETER NoNotebook
-    启动时不拉 OpenNotebook 容器。
+    启动时跳过 Lite 笔记本页面。
 .PARAMETER SkipPrepare
     跳过依赖安装（uv sync / npm install），确认装好了才用。
 .PARAMETER IntervalMinutes
@@ -48,12 +48,12 @@ $TaskPath      = '\TAgent\'
 $StartTaskName = 'TAgent-Start'
 $WatchTaskName = 'TAgent-Watchdog'
 
-# deploy\windows -> deploy -> 交接包根
+# deploy\windows -> deploy -> 项目根目录
 $Here     = $PSScriptRoot
 $PackRoot = Split-Path -Parent (Split-Path -Parent $Here)
-$StartPs1 = Join-Path $PackRoot 'TAgent重写版\scripts\start.ps1'
+$StartPs1 = Join-Path $PackRoot 'backend\scripts\start.ps1'
 $Watchdog = Join-Path $Here 'watchdog.ps1'
-$LogDir   = Join-Path $PackRoot 'TAgent重写版\logs\runtime'
+$LogDir   = Join-Path $PackRoot 'backend\logs\runtime'
 
 function Write-Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Write-Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
@@ -63,19 +63,19 @@ function Stop-WithError($m) {
     exit 1
 }
 
-Write-Host 'TAgent 计划任务安装脚本' -ForegroundColor White
-Write-Host "交接包目录: $PackRoot"
+Write-Host 'TAgent 教学平台计划任务安装脚本' -ForegroundColor White
+Write-Host "项目根目录: $PackRoot"
 
 # ---------------------------------------------------------------- 0. 检查
 Write-Step '检查环境'
 
 if (-not (Test-Path $StartPs1)) {
-    Stop-WithError "找不到 $StartPs1。deploy\ 必须待在交接包根目录下，别单独拷出来。"
+    Stop-WithError "找不到 $StartPs1。deploy\ 必须待在项目根目录下，别单独拷出来。"
 }
 if (-not (Test-Path $Watchdog)) {
     Stop-WithError "找不到 $Watchdog。deploy\windows\ 的文件不全。"
 }
-Write-Ok '交接包结构完整'
+Write-Ok '项目结构完整'
 
 # ScheduledTasks 模块是 Win8/2012 起随系统带的；老系统上只能用 schtasks.exe
 if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {
@@ -86,7 +86,7 @@ if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {
 
 foreach ($cmd in @('uv', 'node', 'npm')) {
     if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
-        Stop-WithError "未找到 $cmd。先照交接包 README 的「环境要求」装好 uv 与 Node.js 22 LTS。"
+        Stop-WithError "未找到 $cmd。先按项目 README 的「环境要求」装好 uv 与 Node.js 22 LTS。"
     }
 }
 Write-Ok 'uv / node / npm 就绪'
@@ -97,7 +97,7 @@ if ($SkipPrepare) {
 } elseif ($DryRun) {
     Write-Step '跳过依赖准备（-DryRun）'
 } else {
-    Write-Step '装依赖 / 生成 .env.runtime（复用 start.ps1 -Prepare）'
+    Write-Step '装依赖 / 生成 .env.runtime（复用 backend\scripts\start.ps1 -Prepare）'
     Write-Warn2 '首次会装 Python 与 Node 依赖，可能要几分钟。'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $StartPs1 -Prepare
     if ($LASTEXITCODE -ne 0) {
@@ -221,4 +221,4 @@ Write-Host "  手动停止:     stop.bat（看门狗会在 $IntervalMinutes 分�
 Write-Host "                要彻底停请先跑 .\uninstall.ps1）"
 Write-Host "  卸载:         .\uninstall.ps1`n"
 Write-Host '还没登记模型的话，先用自己的 DeepSeek Key 登记一个，否则答疑和出题都会失败：' -ForegroundColor Yellow
-Write-Host '  见交接包根目录 README.md 第 3 步。' -ForegroundColor Yellow
+Write-Host '  见项目根目录 README.md 第 3 步。' -ForegroundColor Yellow

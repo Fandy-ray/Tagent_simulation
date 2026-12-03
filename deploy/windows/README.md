@@ -1,10 +1,10 @@
-# Windows 部署（任务计划程序）
+# TAgent 教学平台 Windows 部署（任务计划程序）
 
-Windows 没有 systemd / launchd 那样现成的进程守护，又不想让交接包依赖 NSSM、
+Windows 没有 systemd / launchd 那样现成的进程守护，又不想让项目依赖 NSSM、
 WinSW 这类第三方工具，所以用系统自带的**任务计划程序**，两个任务配合：
 
 ```text
-\TAgent\TAgent-Start      登录时跑一次 scripts\start.ps1，把服务拉起来
+\TAgent\TAgent-Start      登录时跑一次 backend\scripts\start.ps1，把服务拉起来
 \TAgent\TAgent-Watchdog   每 5 分钟探一次健康，挂了就重新拉起
 ```
 
@@ -24,15 +24,14 @@ python -m pip install uv
 winget install OpenJS.NodeJS.LTS
 ```
 
-Docker Desktop 可选（只影响笔记本功能）。装不上、或报「未检测到虚拟化支持」，
-见交接包根目录 `README.md` 第 1 步。
+启动任务通过 `start.ps1` 拉起 `notebook-lite/frontend/` 中的 Lite 页面。笔记本接口随 basic-agent 启动。
 
 **先手动跑通一次**，确认这台机器没问题：双击 `start.bat`，浏览器能打开
 <http://localhost:5173> 就行，然后双击 `stop.bat`。
 
 ## 二、安装
 
-在交接包的 `deploy\windows` 目录里开 PowerShell：
+从项目根目录进入 `deploy\windows`，打开 PowerShell：
 
 ```powershell
 .\install.ps1
@@ -48,12 +47,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 |---|---|
 | `-Lan` | 前端监听 `0.0.0.0`，供局域网访问（明文 HTTP，仅限内网演示） |
 | `-NoWatchdog` | 只装开机自启，不装看门狗 |
-| `-NoNotebook` | 启动时不拉 OpenNotebook 容器 |
+| `-NoNotebook` | 跳过 Lite 笔记本页面 |
 | `-SkipPrepare` | 跳过依赖安装（确认装好了才用） |
 | `-IntervalMinutes <N>` | 看门狗间隔，默认 5 分钟 |
 | `-DryRun` | 只打印会注册什么，不真的注册 |
 
-脚本做的事：检查环境 → 跑 `start.ps1 -Prepare` 装依赖生成密钥 → 注册两个任务
+脚本做的事：检查环境 → 跑 `backend\scripts\start.ps1 -Prepare` 装依赖生成密钥 → 注册两个任务
 → 立刻触发一次 → 健康检查。可重复执行（`Register-ScheduledTask -Force`）。
 
 > **任务以当前用户身份、在登录会话里运行**，所以不需要保存密码。
@@ -83,8 +82,8 @@ Invoke-RestMethod http://127.0.0.1:5001/health
 $PACK = Resolve-Path ..\..
 
 # 日志
-Get-Content "$PACK\TAgent重写版\logs\runtime\basic-agent.err.log" -Tail 50 -Wait
-Get-Content "$PACK\TAgent重写版\logs\runtime\watchdog.log" -Tail 30
+Get-Content "$PACK\backend\logs\runtime\basic-agent.err.log" -Tail 50 -Wait
+Get-Content "$PACK\backend\logs\runtime\watchdog.log" -Tail 30
 
 # 手动触发一次启动
 Start-ScheduledTask -TaskName 'TAgent-Start' -TaskPath '\TAgent\'
@@ -104,7 +103,7 @@ Enable-ScheduledTask  -TaskName 'TAgent-Watchdog' -TaskPath '\TAgent\'
 ```powershell
 .\uninstall.ps1                  # 删任务 + 停服务
 .\uninstall.ps1 -KeepServices    # 只删任务，当前服务继续跑到关机
-.\uninstall.ps1 -KeepNotebook    # 停服务时不停容器
+.\uninstall.ps1 -KeepNotebook    # 停服务时保留 Lite 笔记本页面进程
 ```
 
 删任务的顺序是**先看门狗后启动任务**，否则刚停下就被拉回来了。

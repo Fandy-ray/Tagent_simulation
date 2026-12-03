@@ -1,4 +1,4 @@
-# 本目录（交接包根）没有别的 .gitattributes 兜底，而 start.command / stop.command
+# 本目录（项目根目录）没有别的 .gitattributes 兜底，而 start.command / stop.command
 # 是 macOS 的双击入口：一旦被 checkout 成 CRLF，双击会报
 # "bad interpreter: /usr/bin/env bash^M"。所以这里把换行符钉死。
 * text=auto

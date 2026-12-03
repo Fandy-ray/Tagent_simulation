@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 卸载 TAgent 的 launchd 服务（macOS）。
+# 卸载 TAgent 教学平台的 launchd 服务（macOS）。
 #
 # 只动 ~/Library/LaunchAgents 下这三个 job，不碰代码、依赖、密钥和笔记数据。
 #
@@ -81,7 +81,6 @@ done
 
 printf '\n卸载完成。代码、依赖、.env.runtime 密钥、笔记数据都原样保留。\n'
 if [ "$KEEP_NOTEBOOK" = "0" ]; then
-    printf 'OpenNotebook 容器没有被停（compose 里 restart: always 会让它一直在）。\n'
-    printf '要停容器：docker compose -f <交接包>/opennotebook/docker-compose.yml stop\n'
+    printf '如需停止旧版 OpenNotebook 容器，请在其 Compose 文件目录运行 docker compose stop。\n'
 fi
-printf '想手动跑：双击 start.command，或 bash TAgent重写版/scripts/start.sh\n\n'
+printf '想手动跑：双击 start.command，或 bash backend/scripts/start.sh\n\n'

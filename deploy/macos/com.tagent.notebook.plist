@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  OpenNotebook 容器（页面 8502 / 接口 5055）—— 可选。
+  旧版 OpenNotebook 容器（页面 8502 / 接口 5055）—— 可选，使用部署者提供的 Compose 文件。
 
   docker-compose.yml 里已经写了 restart: always，Docker Desktop 起来后容器
   本来就会自己回来。这个 job 管的是"登录后确保拉起过一次"，顺带解决
@@ -36,8 +36,8 @@
     <integer>30</integer>
 
     <key>StandardOutPath</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/logs/runtime/notebook.out.log</string>
+    <string>@TAGENT_ROOT@/backend/logs/runtime/notebook.out.log</string>
     <key>StandardErrorPath</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/logs/runtime/notebook.err.log</string>
+    <string>@TAGENT_ROOT@/backend/logs/runtime/notebook.err.log</string>
 </dict>
 </plist>

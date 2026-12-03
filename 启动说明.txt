@@ -1,0 +1,67 @@
+TAgent 本地运行
+
+目录分工
+  backend/basic-agent/      教学与精简笔记本后端（5001 / 5055）
+  frontend/                 教学前端（5173）
+  notebook-lite/frontend/   精简笔记本页面（8502）
+  notebook-lite/theme/      笔记本主题样式与补丁脚本
+
+0) 准备环境
+   安装 uv 和满足启动脚本要求的 Node.js（推荐 22 LTS）。
+   macOS 可用 brew install uv node@22。
+
+1) 启动
+   Windows 双击 start.bat，macOS 双击 start.command。
+   Linux 或终端运行 bash backend/scripts/start.sh。
+   首次运行会安装依赖、生成配置并构建两个前端。
+   停止使用 stop.bat / stop.command。
+
+   macOS 入口缺少执行权限时，在项目根目录运行
+       chmod +x start.command stop.command
+
+2) 登记模型（必做）
+   用自己的 DeepSeek Key，不要用别人的。管理 token 在 backend/.env.runtime
+   的 AGENT_ADMIN_TOKEN（启动脚本会自动生成，不用手填）。
+
+   最省事是网页登记：打开 http://localhost:5173/models ，粘贴管理 token -> 连接
+   -> 登记新模型 -> 点「DeepSeek」-> 填 Key -> 保存 -> 试一下。
+   「试一下」说 token 都用在了思考上，就在「附加参数」点「关闭思考」再保存。
+
+   也可以用命令行，macOS / Linux（在项目根目录跑）：
+
+   TOKEN=$(grep '^AGENT_ADMIN_TOKEN=' backend/.env.runtime | cut -d= -f2-)
+   curl -X POST http://127.0.0.1:5001/admin/model-providers \
+     -H "X-Agent-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"name":"DeepSeek","served_model_id":"deepseek",
+          "base_url":"https://api.deepseek.com","upstream_model":"deepseek-chat",
+          "auth_mode":"bearer","api_key":"你自己的-sk-xxx","temperature":0.1}'
+
+   Windows PowerShell：
+
+   $token = (Get-Content 'backend\.env.runtime' | Where-Object { $_ -match '^AGENT_ADMIN_TOKEN=' }) -replace '^AGENT_ADMIN_TOKEN=',''
+   $body = @{
+     name = 'DeepSeek'; served_model_id = 'deepseek'
+     base_url = 'https://api.deepseek.com'; upstream_model = 'deepseek-chat'
+     auth_mode = 'bearer'; api_key = '你自己的-sk-xxx'; temperature = 0.1
+   } | ConvertTo-Json
+
+   Invoke-RestMethod -Uri 'http://127.0.0.1:5001/admin/model-providers' -Method Post `
+     -Headers @{ 'X-Agent-Admin-Token' = $token } -ContentType 'application/json' -Body $body
+
+   没登记的话前端顶栏是「选择模型」，答疑和出题都会失败。
+
+3) 使用笔记本
+   打开教学平台 http://localhost:5173，也可单独打开精简笔记本 http://localhost:8502。
+   精简笔记本使用 basic-agent 的模型服务，配置见 notebook-lite/README.md。
+   账号模式对接独立部署的完整版 OpenNotebook，见 AUTH_DELIVERY.md。
+
+自检
+   http://localhost:5001/health      后端健康状态
+   http://localhost:5001/knowledge  知识来源与 notebook_reachable
+   8502 是笔记本页面端口，5055 是笔记本 API 端口。
+
+数据
+   精简笔记本的数据目录由 ON_DATA_DIR 配置，默认写入当前用户的应用数据目录。
+   各系统的默认路径及迁移说明见 notebook-lite/README.md。
+
+更多见 README.md。

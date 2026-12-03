@@ -1,32 +1,26 @@
 @echo off
-setlocal enabledelayedexpansion
+setlocal DisableDelayedExpansion
 
-REM TAgent - stop services (double-click to run).
+REM Stop the TAgent teaching platform (double-click to run).
 REM
-REM Stops basic-agent (5001) and tagentnote (5173).
-REM OpenNotebook is not started by start.bat, so it is not stopped here either.
+REM Stops basic-agent (5001), frontend (5173), and the Lite notebook UI (8502)
+REM launched by start.bat. Use stop.bat -KeepNotebook to keep the UI running.
 REM
-REM Works whether this file sits in the handover root or next to the
-REM scripts folder - it looks for scripts\stop.ps1 in both places.
+REM Keep this file in the project root or in backend.
 
-set "PS1="
-if exist "%~dp0scripts\stop.ps1" set "PS1=%~dp0scripts\stop.ps1"
-if not defined PS1 (
-  for /d %%D in ("%~dp0*") do (
-    if exist "%%~fD\scripts\stop.ps1" set "PS1=%%~fD\scripts\stop.ps1"
-  )
-)
+set "PS1=%~dp0backend\scripts\stop.ps1"
+if not exist "%PS1%" set "PS1=%~dp0scripts\stop.ps1"
 
-if not defined PS1 (
-  echo [ERROR] Cannot find scripts\stop.ps1 under "%~dp0".
-  echo Keep this .bat in the handover root, or next to the scripts folder.
+if not exist "%PS1%" (
+  echo [ERROR] Cannot find backend\scripts\stop.ps1 or scripts\stop.ps1 under "%~dp0".
+  echo Keep this .bat in the project root or in backend.
   echo.
   pause
   exit /b 1
 )
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "!PS1!" %*
-set "RC=!ERRORLEVEL!"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*
+set "RC=%ERRORLEVEL%"
 echo.
 pause
-exit /b !RC!
+exit /b %RC%

@@ -36,7 +36,7 @@
 
 ## 四、交付物与上线前必须完成的事项
 
-- **我的代码：** TAgent 上述分支；`TAgent重写版/basic-agent/tools/init_auth_db.py`、`bootstrap_admin.py`、账号相关测试工具及前端登录/账号/课程页面。密钥和密码不在仓库中。
+- **我的代码：** TAgent 上述分支；`backend/basic-agent/tools/init_auth_db.py`、`bootstrap_admin.py`、账号相关测试工具及前端登录/账号/课程页面。密钥和密码不在仓库中。
 - **部署核对表：** [AUTH_RELEASE_CHECKLIST.md](AUTH_RELEASE_CHECKLIST.md) 是两位开发者配套部署的核对表，不代表其中的 OpenNotebook 工作由我完成。旧版 `deploy/linux/install.sh` 仍面向单用户轻量笔记本。
 - **对接依赖：** OpenNotebook 负责人提供可验证 TAgent 会话的完整版服务、账号隔离、签名导出/停用/清理接口，并完成其数据库迁移、文件/worker 安全检查及测试证据。
 - **启用前：** 双方共同配置可信 HTTPS 与私有端口，备份并试恢复各自数据；由部署负责人确认旧笔记归属、清空旧任务队列及模型出站限制。

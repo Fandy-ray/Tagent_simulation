@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 卸载 TAgent 的 systemd 服务。
+# 卸载 TAgent 教学平台的 systemd 服务。
 #
 # 只动 /etc/systemd/system 下这三个单元，不碰代码、依赖、密钥和笔记数据。
 #
@@ -58,4 +58,4 @@ systemctl daemon-reload
 systemctl reset-failed >/dev/null 2>&1 || true
 
 printf '\n卸载完成。代码、依赖、.env.runtime 密钥、笔记数据都原样保留。\n'
-printf '想手动跑：cd 交接包根目录 && bash TAgent重写版/scripts/start.sh\n\n'
+printf '想手动跑：cd 项目根目录 && bash backend/scripts/start.sh\n\n'

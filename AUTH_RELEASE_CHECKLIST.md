@@ -8,7 +8,7 @@
 
 1. 为 TAgent 前端和完整版 OpenNotebook 前端提供同一主机名的可信 HTTPS 入口；可使用受信任的 IP 证书。浏览器必须能验证证书。TAgent 后端、OpenNotebook API、worker 与 SurrealDB 只允许内网或本机访问，不向公网开放。
 2. 记录正在运行的版本、进程、端口与数据目录；备份并试恢复 TAgent 学习记录库、身份库、OpenNotebook SurrealDB、上传文件、播客文件和 SQLite 聊天检查点。保留旧版本的回滚路径。
-3. 创建独立 TAgent 身份 namespace/database 和数据库运行账号。用管理员数据库凭据运行 `TAgent重写版/basic-agent/tools/init_auth_db.py`，再用 `bootstrap_admin.py` 在终端交互创建首个管理员。核对管理员 UUID；OpenNotebook 迁移 27 会把旧共享内容归给它。
+3. 创建独立 TAgent 身份 namespace/database 和数据库运行账号。用管理员数据库凭据运行 `backend/basic-agent/tools/init_auth_db.py`，再用 `bootstrap_admin.py` 在终端交互创建首个管理员。核对管理员 UUID；OpenNotebook 迁移 27 会把旧共享内容归给它。
 4. 分别配置两个仓库的 `.env.auth.example` 所列变量，密钥只放服务器的受保护配置中。TAgent 与 OpenNotebook 的生命周期密钥须一致；OpenNotebook API 和 worker 的数据库签名密钥须一致。`TAGENT_MAIL_MODE=disabled` 表示邮箱仅作唯一登录标识，不验证邮箱归属，忘记密码由管理员核验后在服务器终端重置。
 5. 排空旧 OpenNotebook 后台队列，再启动数据库、TAgent 单个后端进程、OpenNotebook API 与 worker，最后启动两个前端和 HTTPS 入口。账号模式首次启动会运行迁移；不要在迁移后的数据库上直接切回匿名模式，应使用迁移前备份回滚。学生提供的模型地址还需由服务器出站网络策略限制为外部 HTTPS 目的地。
 

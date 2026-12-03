@@ -1,20 +1,20 @@
-# TAgent 交接包
+# TAgent 教学平台
 
 面向「系统建模与仿真」课程的教学智能体：**课程答疑（RAG 流式问答）+ 论文辅助（分章写作、出题、交稿批改）+ 知识笔记本 + 智能测评（出卷判卷）**。
 
-浏览器只访问前端 `5173`。交接包**不含任何 API Key**，模型要用自己的 Key 登记。
+浏览器只访问前端 `5173`。项目**不含任何 API Key**，模型要用自己的 Key 登记。
 
-## 三个服务
+## 本地组件
 
 | 服务 | 地址 | 怎么起 | 作用 |
 |---|---|---|---|
-| **OpenNotebook** | 页面 `8502` / 接口 `5055` | 启动脚本（Docker） | 笔记本：管理笔记与来源 |
-| **basic-agent** | `127.0.0.1:5001` | 启动脚本 | 检索、答疑、出卷、判卷 |
-| **tagentnote** | `127.0.0.1:5173` | 启动脚本 | 前端，浏览器开这个 |
+| **Notebook Lite** | 页面 `8502` | 启动脚本，源码在 `notebook-lite/frontend/` | 笔记本：管理笔记与来源 |
+| **basic-agent** | 教学接口 `5001` / 笔记本接口 `5055` | 启动脚本，源码在 `backend/basic-agent/` | 检索、答疑、出卷、判卷与精简笔记本后端 |
+| **frontend** | `127.0.0.1:5173` | 启动脚本 | 前端，浏览器开这个 |
 
 启动脚本按系统选：**Windows 双击 `start.bat`，macOS 双击 `start.command`**
-（Linux 跑 `TAgent重写版/scripts/start.sh`，与 macOS 是同一个脚本）。三个服务都由它一起拉起。
-OpenNotebook 起不来时脚本会说明原因并继续启动另外两个 —— 此时答疑只用本地教材 `book1.md`。
+（Linux 跑 `backend/scripts/start.sh`，与 macOS 是同一个脚本）。脚本会拉起上述组件。
+账号模式接入部署配置指定的完整版 OpenNotebook，账号对接说明见 [AUTH_DELIVERY.md](AUTH_DELIVERY.md)。
 
 > **8502 是页面，5055 才是接口。** basic-agent 打的是 `/api/*`，只有 5055 认。
 > 填成 8502 不会报错，只会让笔记本里的内容一条都检索不到、答疑静悄悄退回本地教材。
@@ -22,22 +22,17 @@ OpenNotebook 起不来时脚本会说明原因并继续启动另外两个 ——
 
 ## 快速开始
 
-### 1. 装好 Docker Desktop 并确认它能启动
+### 1. 准备运行环境
 
-OpenNotebook 跑在 Docker 里（`opennotebook/docker-compose.yml`）。<https://www.docker.com/products/docker-desktop/>
-
-> **Docker Desktop 报「未检测到虚拟化支持」？** 多数情况 BIOS 是好的，缺的是 Windows 组件。
-> 以**管理员**身份运行 `wsl --install --no-distribution`，然后**重启电脑**。
-> 自查：`wsl --status`，若报 `WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED` 就是这个原因。
-
-国内建议先配镜像加速（镜像有 GB 级）：Docker Desktop → Settings → Docker Engine，
-在 JSON 里加一行 `registry-mirrors`，见 `opennotebook/readme.md` 第三步。
+安装 uv 和满足启动脚本要求的 Node.js（推荐 22 LTS）。本地笔记本界面由 Next.js 提供，
+数据保存在集成到 basic-agent 的 Flask / SQLite 服务中。组件说明见 [notebook-lite/README.md](notebook-lite/README.md)。
 
 ### 2. 双击 `start.bat`（macOS 双击 `start.command`）
 
 首次运行会自动装 Python 与 Node 依赖、生成本机密钥，需要几分钟。脚本是**幂等**的，重复执行会跳过已完成的步骤。
 
-它会依次完成：检查环境与端口 → **起 OpenNotebook 容器并等接口就绪** → `uv sync` → 准备 `.env.runtime` → **下载参考文献（只有第一次要下）** → 准备前端依赖与 `.env` → 起 basic-agent → **自动校验知识来源** → 起前端。
+它会依次完成依赖检查、`uv sync`、准备 `.env.runtime`、下载参考文献、准备前端依赖，
+再启动 basic-agent、校验知识来源，并启动教学前端和 Notebook Lite 页面。
 
 看到这一段就说明检索（RAG）的几路来源都接上了：
 
@@ -50,19 +45,19 @@ OpenNotebook 跑在 Docker 里（`opennotebook/docker-compose.yml`）。<https:/
 
 **参考文献**：出题、答疑、论文批改检索时，除了教材还会用到《系统仿真学报》上和课程最相关的 14 篇论文。
 论文版权在期刊、仓库又是公开的，所以仓库里只有篇目清单，全文由启动脚本第一次运行时从期刊官网下到本机
-（约 23MB、半分钟左右，之后跳过；网络不通时十秒内放弃，照常启动）。加论文、换论文见 [`TAgent重写版/basic-agent/references/README.md`](TAgent重写版/basic-agent/references/README.md)。
+（约 23MB、半分钟左右，之后跳过；网络不通时十秒内放弃，照常启动）。加论文、换论文见 [`backend/basic-agent/references/README.md`](backend/basic-agent/references/README.md)。
 
 停止：双击 `stop.bat` / `stop.command`。
 
 > **macOS 第一次跑要先给执行权限。** 从 Windows 打包的 zip 解压后 `.command` 常会丢掉可执行位，
-> 表现是双击没反应。在交接包目录开一个「终端」，跑一次即可：
+> 表现是双击没反应。在项目目录开一个「终端」，跑一次即可：
 >
 > ```bash
 > chmod +x start.command stop.command
 > ```
 >
 > 若弹「无法打开，因为它来自身份不明的开发者」：右键该文件 → 打开 → 打开。
-> 也可以完全不用双击，直接在终端里跑 `./start.command` 或 `bash TAgent重写版/scripts/start.sh`。
+> 也可以完全不用双击，直接在终端里跑 `./start.command` 或 `bash backend/scripts/start.sh`。
 
 **常用参数**（在 PowerShell / 终端里传，双击不需要）：
 
@@ -70,24 +65,22 @@ OpenNotebook 跑在 Docker 里（`opennotebook/docker-compose.yml`）。<https:/
 |---|---|---|
 | `-Lan` | `--lan` | 前端监听 `0.0.0.0`，供局域网访问。明文 HTTP，仅适合短期演示 |
 | `-SkipInstall` | `--skip-install` | 跳过 `uv sync` 与 `npm install`，省几十秒 |
-| `-SkipNotebook` | `--skip-notebook` | 不启动 OpenNotebook（自己用别的方式起好了） |
-| `-WithTts` | `--with-tts` | 连 `aliyun-tts-bridge` 一起起（做播客用，需要阿里云 DashScope Key） |
+| `-SkipNotebook` | `--skip-notebook` | 跳过 Notebook Lite 页面，笔记本接口随 basic-agent 启动 |
 | `-PypiMirror <URL>` | `--pypi-mirror <URL>` | 装 Python 依赖失败时改用哪个 PyPI 镜像重试，默认阿里云 |
 | `-AgentTimeout <秒>` | `--agent-timeout <秒>` | 等 basic-agent 就绪的超时，默认 900（首次要建检索索引，慢的电脑要几分钟） |
-| `-NotebookTimeout <秒>` | `--notebook-timeout <秒>` | 等 OpenNotebook 接口就绪的超时，默认 180 |
 | — | `--no-open` | 启动完成后不自动打开浏览器（macOS/Linux 默认会开） |
 
 `.command` 也认 PowerShell 那套写法（`-Lan`、`-SkipInstall`…），照着上面抄哪一列都行。
 
-`stop.bat` / `stop.command` 会连 OpenNotebook 容器一起停（`docker compose stop`，笔记数据保留）。
-只想停前后端、容器继续跑：`stop.bat -KeepNotebook` / `./stop.command --keep-notebook`。
+`stop.bat` / `stop.command` 会停止脚本拉起的后端、教学前端和笔记本页面。
+保留笔记本页面进程可使用 `stop.bat -KeepNotebook` / `./stop.command --keep-notebook`。
 
 ### 3. 登记模型（必做）
 
 **用自己的 DeepSeek Key，不要用别人的。** 没登记的话前端顶栏是「选择模型」，答疑和出题都会失败。
 
-管理 token 在 `TAgent重写版/.env.runtime` 的 `AGENT_ADMIN_TOKEN`（启动脚本自动生成）。部署在服务器上时，
-在部署目录跑 `bash TAgent重写版/scripts/show-admin-token.sh` 就能打印出来（Windows 是同目录的
+管理 token 在 `backend/.env.runtime` 的 `AGENT_ADMIN_TOKEN`（启动脚本自动生成）。部署在服务器上时，
+在部署目录跑 `bash backend/scripts/show-admin-token.sh` 就能打印出来（Windows 是同目录的
 `show-admin-token.ps1`）；登记页和管理员面板可以勾「在这台电脑上记住」，点「锁定」清掉。
 
 **网页登记（推荐）**：打开 <http://localhost:5173/models>（或顶栏模型下拉 →「登记 / 管理模型」），
@@ -100,10 +93,10 @@ OpenNotebook 跑在 Docker 里（`opennotebook/docker-compose.yml`）。<https:/
 各家写法不同：DeepSeek / 智谱 / 豆包是 `{"thinking": {"type": "disabled"}}`，通义千问是 `{"enable_thinking": false}`。
 命令行登记时在 JSON 里加一项 `"extra_body": {...}` 即可。
 
-也可以用命令行，macOS / Linux（在交接包根目录跑）：
+也可以用命令行，macOS / Linux（在项目根目录跑）：
 
 ```bash
-TOKEN=$(grep '^AGENT_ADMIN_TOKEN=' TAgent重写版/.env.runtime | cut -d= -f2-)
+TOKEN=$(grep '^AGENT_ADMIN_TOKEN=' backend/.env.runtime | cut -d= -f2-)
 curl -X POST http://127.0.0.1:5001/admin/model-providers \
   -H "X-Agent-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
   -d '{"name":"DeepSeek","served_model_id":"deepseek",
@@ -114,7 +107,7 @@ curl -X POST http://127.0.0.1:5001/admin/model-providers \
 Windows：
 
 ```powershell
-$token = (Get-Content 'TAgent重写版\.env.runtime' | Where-Object { $_ -match '^AGENT_ADMIN_TOKEN=' }) -replace '^AGENT_ADMIN_TOKEN=',''
+$token = (Get-Content 'backend\.env.runtime' | Where-Object { $_ -match '^AGENT_ADMIN_TOKEN=' }) -replace '^AGENT_ADMIN_TOKEN=',''
 $body = @{
   name = 'DeepSeek'; served_model_id = 'deepseek'
   base_url = 'https://api.deepseek.com'; upstream_model = 'deepseek-chat'
@@ -131,7 +124,11 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:5001/admin/model-providers' -Method Pos
 
 登记完刷新 <http://localhost:5173> 即可。
 
-### 4. 让 OpenNotebook 复用同一个 Key（可选，推荐）
+### 4. 笔记本的模型配置
+
+Notebook Lite 使用 basic-agent 提供的模型，配置项见 [notebook-lite/README.md](notebook-lite/README.md)。
+
+以下步骤适用于独立部署的完整版 OpenNotebook。
 
 登记过一次之后，OpenNotebook 不用再单独填 DeepSeek Key —— 让它走 basic-agent 的**透传通道**即可。
 
@@ -236,13 +233,12 @@ API Key 填你的 DashScope Key。如果你本来就要配播客 TTS，这条更
 ## 环境要求
 
 - Python 3.12（`uv` 会自动装，无需预装）
-- Node.js ≥ 18（推荐 22 LTS）、npm
+- 满足启动脚本要求的 Node.js（推荐 22 LTS）、npm
 - uv：Windows `python -m pip install uv`；macOS `brew install uv`
   （没有 Homebrew 就 `curl -LsSf https://astral.sh/uv/install.sh | sh`，装完新开一个终端）
-- Docker Desktop（macOS 上 Apple 芯片选 Apple Silicon 版；OrbStack / colima 也行）
 - 首次初始化约 2 GiB 可用空间
 
-依赖由 `basic-agent/uv.lock` 与 `tagentnote/package-lock.json` 固定。**不要复制别人电脑的 `.venv` 或 `node_modules`**，新机器必须按锁文件重装。
+依赖由 `backend/basic-agent/uv.lock`、`frontend/package-lock.json` 和 `notebook-lite/frontend/package-lock.json` 固定。**不要复制别人电脑的 `.venv` 或 `node_modules`**，新机器必须按锁文件重装。
 
 ### 国内网络：PyPI 镜像有个坑
 
@@ -256,7 +252,7 @@ API Key 填你的 DashScope Key。如果你本来就要配播客 TTS，这条更
 `pyproject.toml` 里的 `==` 钉死，变的只是 `uv.lock` 里记录的下载地址：
 
 ```bash
-cd TAgent重写版/basic-agent
+cd backend/basic-agent
 UV_DEFAULT_INDEX="https://mirrors.aliyun.com/pypi/simple/" uv sync
 ```
 
@@ -274,12 +270,12 @@ npm config set registry https://registry.npmmirror.com
 ## 目录结构
 
 ```text
-TAgent交接版/
-  start.bat / stop.bat      Windows 双击入口（放在本层或 TAgent重写版 里都能用）
+TAgent/
+  start.bat / stop.bat      Windows 双击入口（放在本层或 backend 里都能用）
   start.command / stop.command  macOS 双击入口（同上；首次可能要 chmod +x）
-  怎么跑.txt                最简启动备忘
+  启动说明.txt                最简启动备忘
   README.md                 本文件
-  TAgent重写版/             后端
+  backend/                  后端
     basic-agent/            Flask 服务：RAG、模型注册表、出卷判卷
       app/rag/              knowledge_base(本地教材) / opennotebook_kb / composite_kb
       app/api/openai_compat.py       /v1  答疑通道（走 RAG）
@@ -292,27 +288,27 @@ TAgent交接版/
     linux/                  systemd 单元 + install.sh / uninstall.sh
     macos/                  launchd plist + install.sh / uninstall.sh
     windows/                任务计划程序 install.ps1 / uninstall.ps1 / watchdog.ps1
-  opennotebook/             OpenNotebook 的 Docker Compose 部署（见 VENDOR.md）
-    docker-compose.yml      surrealdb + open_notebook(+ 可选 tts bridge)
-    notebook_data/          **你的笔记实际存在这里**，首次启动时创建
-    surreal_data/           数据库文件，同上
-  tagentnote/               前端（SvelteKit + Vite）
+  notebook-lite/            精简笔记本的界面、主题与说明
+    frontend/               Next.js 界面（8502），调用 basic-agent 的笔记本接口（5055）
+    theme/                  TAgent 配色与主题应用脚本
+    docs/                   拆分与集成设计记录
+  frontend/                 前端（SvelteKit + Vite）
     src/lib/apis/           agent.ts(打 basic-agent) / opennotebook.ts(打 5055)
     .env                    从 .env.example 自动生成
 ```
 
 ## 手动启动
 
-不想用脚本时（对应「怎么跑.txt」）：
+不想用脚本时（对应「启动说明.txt」）：
 
 ```bash
 # 后端
-cd TAgent重写版/basic-agent
+cd backend/basic-agent
 uv sync
 uv run python main.py          # 读上一级的 .env.runtime
 
 # 前端（另开一个终端）
-cd tagentnote
+cd frontend
 npm install
 npm run build && npm run preview -- --port 5173 --strictPort   # 演示 / 日常用：生产包
 # npm run dev                                                   # 改前端代码时用：热更新，但打开慢约 10 倍
@@ -323,7 +319,7 @@ npm run build && npm run preview -- --port 5173 --strictPort   # 演示 / 日常
 还会整页刷新一次。`/agent-api` 代理两种模式都有——`vite preview` 默认沿用 `vite.config.ts` 里 `server.proxy` 那份。
 只有直接把 `build` 出来的文件扔给别的静态服务器（nginx 等）时才没有这个代理，那就要在那边自己配。
 
-后端端口必须是 **5001**——`tagentnote/vite.config.ts` 的代理写死了 `http://127.0.0.1:5001`。改一边就得改另一边。
+后端端口必须是 **5001**——`frontend/vite.config.ts` 的代理写死了 `http://127.0.0.1:5001`。改一边就得改另一边。
 
 ## 部署成常驻服务（开机自启）
 
@@ -343,14 +339,14 @@ npm run build && npm run preview -- --port 5173 --strictPort   # 演示 / 日常
 ## 验证
 
 ```bash
-cd TAgent重写版/basic-agent
+cd backend/basic-agent
 uv run pytest -q                    # 2026-10-10：554 passed
 ```
 
 要在 `basic-agent` 目录直接跑，别只跑 `tests/`：根目录下还有路由、模型客户端、并发这几组（`pytest tests` 只有四百多条）。
 
 ```bash
-cd tagentnote
+cd frontend
 npm run check                       # 0 errors、0 warnings
 npm run lint                        # 格式（prettier）+ eslint，都要通过
 npm test                            # 前端单测：整卷存档（含逐句批注）、整本选笔记本时跳过下载失败的来源
@@ -371,18 +367,14 @@ npm run build
 | 出题、批改报「模型的输出被截断了」，或「试一下」说 token 都用在了思考上 | 模型先思考再回答，思考占满了输出额度。在 `/models` 给它加「关闭思考」的附加参数，见第 3 步 |
 | Windows 上每次启动都是开发服务器、页面打开很慢 | 旧版 `start.ps1` 把构建成功误判成失败（没取进程句柄，退出码读成空值），已修。仍然这样就看 `logs\runtime\tagentnote.build*.log` |
 | Windows 上 `logs\runtime\basic-agent.*.log` 里中文是乱码 | 旧版没让 Python 用 UTF-8 写重定向的日志，中文 Windows 默认写成 GBK。现在启动脚本启动后端时设 `PYTHONUTF8=1`；旧日志用 GBK 打开，在 PowerShell 里看新日志用 `Get-Content -Encoding UTF8` |
-| Windows 上 `npm run lint` 报两百多个文件格式不对 | 旧版本检出时把前端文件转成了 CRLF，prettier 要 LF。现在 `tagentnote/.gitattributes` 规定按 LF 检出，新克隆的不会有；已有的检出拉代码后在 `tagentnote` 目录下先跑 `npx prettier --write .`，再跑 `git add --renormalize .`（只刷新 Git 记下的文件信息，不改内容；不跑的话 `git status` 会显示两百多个文件「已修改」）。有没提交的改动先提交 |
-| Windows 上 Docker Desktop 起不来：报错里有 1920，或 `dockerInference` / Inference manager 的运行目录、本地 socket 访问不了 | Docker Desktop 自己的问题，不是本项目的（2026-10-06、10-10、10-11 三次 Windows 测试都遇到过，相关公开问题见 [docker/desktop-feedback#460](https://github.com/docker/desktop-feedback/issues/460)）。恢复办法：完全退出 Docker Desktop（托盘图标里选 Quit），把 `%LOCALAPPDATA%\Docker\run` 和 `%LOCALAPPDATA%\docker-secrets-engine` 两个目录改名备份（例如末尾加 `.bak`），再建两个同名的空目录，重新启动 Docker Desktop。不需要恢复出厂、清理镜像或删数据，容器和笔记数据都在。普通重启后可能复发，复发就再做一遍 |
-| 很多人同时用时提问半天不出字，或交稿提示「请稍后再试」 | 后端同时处理的请求数（`WAITRESS_THREADS`，默认 100）和同时批改 / 出卷的份数（`EXAM_MAX_CONCURRENT_LLM`，默认 5，每份同时调 3 次模型）都有上限，超出的排队；批改、出卷最多 8 人排队、最多排 30 秒，排不上或等不到就提示稍后再试。人更多就在 `TAgent重写版/.env.runtime` 里调大，重启后端生效。压测数据见 `TAgent重写版/文档/升级轮次/round-07.md`「压测」 |
+| Windows 上 `npm run lint` 报两百多个文件格式不对 | 旧版本检出时把前端文件转成了 CRLF，prettier 要 LF。现在 `frontend/.gitattributes` 规定按 LF 检出，新克隆的不会有；已有的检出拉代码后在 `frontend` 目录下先跑 `npx prettier --write .`，再跑 `git add --renormalize .`（只刷新 Git 记下的文件信息，不改内容；不跑的话 `git status` 会显示两百多个文件「已修改」）。有没提交的改动先提交 |
+| 很多人同时用时提问半天不出字，或交稿提示「请稍后再试」 | 后端同时处理的请求数（`WAITRESS_THREADS`，默认 100）和同时批改 / 出卷的份数（`EXAM_MAX_CONCURRENT_LLM`，默认 5，每份同时调 3 次模型）都有上限，超出的排队；批改、出卷最多 8 人排队、最多排 30 秒，排不上或等不到就提示稍后再试。人更多就在 `backend/.env.runtime` 里调大，重启后端生效。压测数据见 `backend/文档/升级轮次/round-07.md`「压测」 |
 | 页面请求全 502 | basic-agent 没起来，或端口不是 5001 |
 | 答疑能答但笔记本内容检索不到 | `notebook_reachable` 是 false。8502 是页面，接口在 5055 |
 | 笔记本明明起着，`notebook_reachable` 还是 false | 多半有个旧的 basic-agent 残留进程在占着 5001。`stop.bat` 后确认 5001 已释放再重启。另：开着 Clash 等系统代理的 Mac 上，旧版本会把 `localhost:5055` 也送进代理（代理回 502），现在本机和局域网地址一律直连 |
 | 「参考文献」那一步提示有几篇没准备好 | 提示会逐篇点名、写明原因（如「官网返回 404」「下载超时」）。期刊官网要直连（走代理会 403），偶尔也会临时出错。不影响启动，答疑和出题先用教材和其余论文，标了「下次启动会再试」的会自动补；也可以在 `basic-agent` 目录跑 `uv run python tools/fetch_references.py` |
 | `/admin/model-providers` 返回 503 | `AGENT_ADMIN_TOKEN` 是空的。跑一次 `start.bat` 会自动补 |
 | 提示端口被占 | 先 `stop.bat`；脚本不会去结束不认识的进程 |
-| Docker 引擎不可用 | Docker Desktop 没启动，或 WSL2 组件没装（见上面第 1 步）|
-| Docker Desktop 一直卡在 `Starting the Docker Engine...` | 先别管界面，开个终端跑 `docker ps`。能通就说明引擎其实是好的，只是面板没刷新，`start.bat` 照样能用 |
-| 拉镜像超时 | 配 Docker 镜像加速，见 `opennotebook/readme.md` 第三步 |
 | OpenNotebook 的摘要里混进了系统仿真教材 | Base URL 填成 `/v1` 了，要填 `/v1/raw`，见上面第 4 步 |
 | OpenNotebook 建不了向量索引 | 没配 embedding。不影响使用（会退回全文检索），想要语义检索见第 4 步 |
 | 证书相关报错 | 网络拦截了 `https://api.deepseek.com`，需要代理 |
@@ -390,16 +382,18 @@ npm run build
 | macOS 提示端口 `5001` 被 `ControlCenter` 占用 | 那是「隔空播放接收器」（它占 5000/7000，偶尔波及邻近端口）。系统设置 → 通用 → 隔空播放与接力，关掉它 |
 | macOS 上 `zsh: command not found: uv` | uv 装在 `~/.local/bin` 但没进 PATH。新开一个终端，或 `export PATH="$HOME/.local/bin:$PATH"` |
 | `uv sync` 报 `operation timed out` / `Failed to download` | `--frozen` 无视镜像，见上面「国内网络」一节。启动脚本会自动改走镜像重试，还不行就 `-PypiMirror` / `--pypi-mirror` 换一个 |
-| 拉 Docker 镜像 `context deadline exceeded` | 配镜像加速（`opennotebook/readme.md` 第三步）。注意 `docker-compose.yml` 里 `pull_policy: always` 会每次重拉，实在拉不动就把那两行注释掉 |
 
-运行日志在 `TAgent重写版/logs/runtime/`。
+运行日志在 `backend/logs/runtime/`。
+
+Notebook Lite 的 SQLite 数据与上传文件存放在 `ON_DATA_DIR` 指定的目录，系统默认位置见
+[组件说明](notebook-lite/README.md)。
 
 ## 安全
 
 以下内容**禁止提交**（已在 `.gitignore` 中）：
 
-- `TAgent重写版/.env.runtime` — 管理 token、内部 token
-- `TAgent重写版/basic-agent/config/model_providers.json` — **明文 API Key**
+- `backend/.env.runtime` — 管理 token、内部 token
+- `backend/basic-agent/config/model_providers.json` — **明文 API Key**
 - `.venv`、`node_modules`、`.run/`、`logs/`
 
 管理通道与内部通道用不同 token，都以 `hmac.compare_digest` 定长比较；token 未配置时返回 `503` 而不是放行。日志对 `api_key`、`token`、`secret`、`password` 递归脱敏。
@@ -414,4 +408,4 @@ API Key 在磁盘上**没有加密**（见上），所以 `model_providers.json`
 
 ## 许可证
 
-见 `TAgent重写版/LICENSE`。
+见 `backend/LICENSE`。

@@ -1,8 +1,7 @@
-# 部署：把 TAgent 装成常驻服务
+# TAgent 教学平台常驻部署
 
-交接包根目录的 `start.bat` / `start.command` 是**手动跑**：双击起来，关掉终端窗口
-或者重启电脑就没了。这个目录解决的是另一件事 —— **开机自启、崩了自动拉回来**，
-用于课程演示机、实验室服务器这类要长期挂着的场景。
+在项目根目录双击 `start.bat` 或 `start.command` 即可手动启动平台。
+这里的部署脚本用于课程演示机和实验室服务器，支持开机或登录后自启，以及服务异常退出后的自动恢复。
 
 三个系统各用各自的原生机制，不引入任何第三方守护工具：
 
@@ -28,36 +27,37 @@
 
 - **uv**（装 Python 依赖，会自动带上 Python 3.12）
 - **Node.js ≥ 18**（推荐 22 LTS）+ npm
-- **Docker**（可选。只影响 OpenNotebook 笔记本；没有它答疑仍能用本地教材 `book1.md`）
 - 首次约 2 GiB 可用空间
 
-安装脚本都会先跑一次 `scripts/start.sh --prepare`（Windows 是 `start.ps1 -Prepare`）
+安装脚本都会先跑一次 `backend/scripts/start.sh --prepare`（Windows 是 `backend\scripts\start.ps1 -Prepare`）
 把依赖装好、密钥生成好，再去注册服务。这一步是**幂等**的：已经装过就几秒返回，
 `.env.runtime` 里已有的密钥永远不会被改写。
+
+如果已有部署是在目录改名之前安装的，请用本版本的安装脚本重新注册服务，更新里面的绝对路径。
 
 ## 装完是什么样
 
 | 服务 | 地址 | 说明 |
 |---|---|---|
 | basic-agent | `127.0.0.1:5001` | 检索、答疑、出卷判卷 |
-| 前端 tagentnote | `127.0.0.1:5173` | **浏览器开这个** |
-| OpenNotebook | 页面 `8502` / 接口 `5055` | 笔记本，跑在 Docker 里 |
+| 前端 | `127.0.0.1:5173` | **浏览器开这个** |
+| OpenNotebook Lite | 页面 `8502` / 接口 `5055` | `notebook-lite/frontend/` 提供页面，未启用账号模式时接口随 basic-agent 启动 |
+
+一键启动脚本和 Windows 的计划任务可以拉起 Lite 页面。Linux 和 macOS 的常驻安装器注册 TAgent 前后端，Lite 页面可按 [OpenNotebook Lite 说明](../notebook-lite/README.md) 中的前端步骤构建并另行启动。使用旧版 Docker 笔记本的部署可自行提供 `opennotebook/docker-compose.yml`，两个安装器检测到该文件和 Docker 后才注册旧版容器服务。
 
 数据与日志：
 
 ```text
-TAgent重写版/.env.runtime               本机密钥（禁止外传）
-TAgent重写版/basic-agent/config/        model_providers.json —— 明文 API Key
-TAgent重写版/logs/runtime/              运行日志（macOS/Windows；Linux 走 journald）
-opennotebook/notebook_data/             你的笔记实际存在这里
-opennotebook/surreal_data/              数据库文件
+backend/.env.runtime                   本机密钥（禁止外传）
+backend/basic-agent/config/            model_providers.json —— 明文 API Key
+backend/logs/runtime/                  运行日志（macOS/Windows；Linux 走 journald）
 ```
 
-卸载脚本只删服务定义，**上面这些一个都不动**。
+Lite 的 SQLite 数据库和上传文件位置由 `ON_DATA_DIR` 指定。默认目录见 [OpenNotebook Lite 说明](../notebook-lite/README.md)。卸载脚本只移除服务定义，保留数据和配置。
 
 ## 端口为什么是 5001 不是 5000
 
-两个原因：`tagentnote/vite.config.ts` 里 `/agent-api` 的代理写死了
+两个原因：`frontend/vite.config.ts` 里 `/agent-api` 的代理写死了
 `http://127.0.0.1:5001`；而 macOS 的「隔空播放接收器」常年占着 5000。
 改端口要两边一起改，否则前端所有请求 502。
 

@@ -2,6 +2,7 @@
 
 本文件记录把 TAgent 切到账号模式、并按“先用 HTTP”要求开启的部署形态。服务器为
 `116.56.143.182`（账号 `hmzhang`，无 sudo，全部用户态运行）。
+仓库路径使用当前的 `backend/` 和 `frontend/` 目录布局。
 
 ## 一、当前拓扑（暂存/验收环境）
 
@@ -18,7 +19,7 @@
 
 ## 二、TAgent 侧改动（本仓库）
 
-`TAgent重写版/basic-agent/app/factory.py`
+`backend/basic-agent/app/factory.py`
 
 - 新增 `TAGENT_ALLOW_INSECURE_HTTP=1`：仅当显式设置时，允许
   `TAGENT_PUBLIC_ORIGIN` / `OPEN_NOTEBOOK_PUBLIC_ORIGIN` 使用 `http://`，并允许
@@ -26,7 +27,7 @@
 - 新增 `TAGENT_SESSION_COOKIE_NAME`：显式指定会话 Cookie 名。HTTP 下必须用
   `tagent_session_dev`——`__Host-` 前缀的 Cookie 浏览器要求 Secure，HTTP 会被直接丢弃。
 
-`TAgent重写版/basic-agent/app/rag/opennotebook_kb.py`
+`backend/basic-agent/app/rag/opennotebook_kb.py`
 
 - 访问笔记本 API 时携带的 Cookie 名改为读 `TAGENT_SESSION_COOKIE_NAME`，默认仍是
   `__Host-tagent_session`。
@@ -63,7 +64,7 @@
 
 ## 四、服务器环境变量（关键项）
 
-TAgent（`TAgent重写版/.env.runtime`）：
+TAgent（`backend/.env.runtime`）：
 
 ```ini
 TAGENT_PUBLIC_ORIGIN=http://116.56.143.182:8088

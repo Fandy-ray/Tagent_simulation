@@ -35,6 +35,7 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
+# 旧版独立 Docker 部署的本地数据
 opennotebook/surreal_data/
 opennotebook/notebook_data/
 

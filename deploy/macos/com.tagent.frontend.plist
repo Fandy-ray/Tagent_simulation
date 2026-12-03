@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  TAgent 前端 tagentnote —— Vite dev server（5173）
+  TAgent 前端 —— Vite dev server（5173）
 
   为什么部署也跑 dev server 而不是 build：/agent-api -> 127.0.0.1:5001 的
-  反向代理只存在于 Vite dev server 里（见 tagentnote/vite.config.ts），
+  反向代理只存在于 Vite dev server 里（见 frontend/vite.config.ts），
   生产构建没有它，前端所有后端请求都会 404。
 
   launchd 没有单元间的依赖顺序（KeepAlive 的 OtherJobEnabled 也不是干这个的）。
@@ -21,7 +21,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>@NODE_BIN@</string>
-        <string>@TAGENT_ROOT@/tagentnote/node_modules/vite/bin/vite.js</string>
+        <string>@TAGENT_ROOT@/frontend/node_modules/vite/bin/vite.js</string>
         <string>dev</string>
         <string>--port</string>
         <string>5173</string>
@@ -31,7 +31,7 @@
     </array>
 
     <key>WorkingDirectory</key>
-    <string>@TAGENT_ROOT@/tagentnote</string>
+    <string>@TAGENT_ROOT@/frontend</string>
 
     <key>EnvironmentVariables</key>
     <dict>
@@ -51,9 +51,9 @@
     <integer>10</integer>
 
     <key>StandardOutPath</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/logs/runtime/tagentnote.out.log</string>
+    <string>@TAGENT_ROOT@/backend/logs/runtime/tagentnote.out.log</string>
     <key>StandardErrorPath</key>
-    <string>@TAGENT_ROOT@/TAgent重写版/logs/runtime/tagentnote.err.log</string>
+    <string>@TAGENT_ROOT@/backend/logs/runtime/tagentnote.err.log</string>
 
     <key>ProcessType</key>
     <string>Interactive</string>
