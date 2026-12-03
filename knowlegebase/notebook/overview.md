@@ -154,4 +154,3 @@ cd notebook-lite/frontend && npx tsc --noEmit && npm run lint && npm test && npm
 
 前端 `notebook-lite/frontend/` 和后端里照搬的接口设计来自 [open-notebook](https://github.com/lfnovo/open-notebook)（MIT 许可，
 Copyright (c) 2024 Luis Novo），原版许可证见 [LICENSE.open-notebook](../../notebook-lite/LICENSE.open-notebook)。
-
